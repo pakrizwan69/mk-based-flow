@@ -1,0 +1,16 @@
+{
+  "name": "pakflow",
+  "version": "1.0.0",
+  "description": "Pakflow extension and Node.js user management server.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node server/src/buildExtensionZip.js",
+    "test": "node --test server/tests/server.test.js",
+    "reset-admin": "node server/src/reset-admin.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

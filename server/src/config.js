@@ -20,17 +20,34 @@ function loadFileConfig() {
   return {};
 }
 
+function resolveListenTarget(raw) {
+  if (raw === 0 || raw === '0') return { port: 0, socketPath: null };
+  if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+    const str = String(raw).trim();
+    const num = Number(str);
+    if (Number.isInteger(num) && num >= 0 && num <= 65535) {
+      return { port: num, socketPath: null };
+    }
+    // Hostinger / LiteSpeed lsnode / Passenger can pass a Unix socket or Windows pipe in PORT
+    return { port: null, socketPath: str };
+  }
+  return { port: 4000, socketPath: null };
+}
+
 function getConfig(overrides = {}) {
   const fileCfg = loadFileConfig();
   const portRaw = overrides.port ?? process.env.PORT ?? fileCfg.port ?? 4000;
-  const port = Number.isInteger(Number(portRaw)) && Number(portRaw) >= 0 ? Number(portRaw) : 4000;
+  const { port, socketPath } = resolveListenTarget(portRaw);
 
   return {
     serverRoot: SERVER_ROOT,
     dataDir: overrides.dataDir || process.env.FLOW_DATA_DIR || fileCfg.dataDir || DATA_DIR,
     dbPath: overrides.dbPath || process.env.FLOW_DB_PATH || fileCfg.dbPath || path.join(DATA_DIR, 'flowbymk.sqlite'),
+    jsonDbPath: overrides.jsonDbPath || process.env.FLOW_JSON_DB_PATH || fileCfg.jsonDbPath || path.join(DATA_DIR, 'flowbymk.json'),
+    dbDriver: overrides.dbDriver || process.env.FLOW_DB_DRIVER || fileCfg.dbDriver || 'auto',
     host: overrides.host ?? process.env.HOST ?? fileCfg.host ?? '',
-    port,
+    port: port ?? 4000,
+    socketPath,
     publicUrl: String(overrides.publicUrl || process.env.PUBLIC_URL || fileCfg.publicUrl || 'https://flowbyrizi.site').replace(/\/+$/, ''),
     tokenTtlDays: Number(overrides.tokenTtlDays || process.env.TOKEN_TTL_DAYS || fileCfg.tokenTtlDays || 30),
     adminBootstrapEmail: String(overrides.adminEmail || process.env.ADMIN_EMAIL || fileCfg.adminEmail || 'pakflow@gmail.com').trim().toLowerCase(),

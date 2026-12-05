@@ -78,28 +78,32 @@ function createApp(configOverrides = {}) {
 if (require.main === module) {
   const { server, db, config } = createApp();
   server.on('error', err => {
-    console.error(`[server] Failed to bind port ${config.port}:`, err.message);
+    console.error(`[server] Failed to bind ${config.socketPath || config.port}:`, err.message);
     try { db.close(); } catch { /* noop */ }
     process.exit(1);
   });
 
   const onListen = () => {
-    const actualPort = server.address()?.port || config.port;
-    const displayHost = (!config.host || config.host === '0.0.0.0' || config.host === '::') ? 'localhost' : config.host;
+    const addr = server.address();
+    const boundDesc = typeof addr === 'string'
+      ? addr
+      : `http://${(!config.host || config.host === '0.0.0.0' || config.host === '::') ? 'localhost' : config.host}:${addr?.port || config.port}`;
     console.log('');
     console.log('==========================================================');
     console.log('  Pakflow Management Server is running!');
     console.log('==========================================================');
-    console.log(`  Admin Panel   : http://${displayHost}:${actualPort}/admin/`);
-    console.log(`  Member Portal : http://${displayHost}:${actualPort}/portal/dashboard.php`);
-    console.log(`  Extension URL : http://${displayHost}:${actualPort}`);
-    console.log(`  SQLite DB     : ${config.dbPath}`);
+    console.log(`  Listening     : ${boundDesc}`);
+    console.log(`  Admin Panel   : ${typeof addr === 'string' ? config.publicUrl : boundDesc}/admin/`);
+    console.log(`  Member Portal : ${typeof addr === 'string' ? config.publicUrl : boundDesc}/portal/dashboard.php`);
+    console.log(`  Public Domain : ${config.publicUrl}`);
+    console.log(`  Store Driver  : ${db.driver}`);
     console.log(`  Bootstrap Admin Email : ${config.adminBootstrapEmail}`);
     console.log('==========================================================');
     console.log('');
   };
 
-  if (config.host) server.listen(config.port, config.host, onListen);
+  if (config.socketPath) server.listen(config.socketPath, onListen);
+  else if (config.host) server.listen(config.port, config.host, onListen);
   else server.listen(config.port, onListen);
 
   const shutdown = () => {

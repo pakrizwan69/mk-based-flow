@@ -259,7 +259,7 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
     const password = String(body.password || '');
     if (!email || !password) throw new HttpError(400, 'Email and password are required.');
 
-    const user = db.prepare(`SELECT * FROM users WHERE email = ?`).get(email);
+    const user = db.getUserByEmail(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Invalid email or password.');
     }
@@ -283,7 +283,7 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
   if (req.method === 'POST' && pathname === '/portal/api/logout') {
     const cookies = parseCookiesHeader(req.headers.cookie);
     if (cookies.PHPSESSID) {
-      db.prepare(`DELETE FROM sessions WHERE token = ?`).run(cookies.PHPSESSID);
+      db.deleteSession(cookies.PHPSESSID);
     }
     sendJson(res, 200, { success: true }, { 'Set-Cookie': 'PHPSESSID=; Path=/; HttpOnly; Max-Age=0' });
     return true;
@@ -306,9 +306,7 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
 
     const tariffs = normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS));
     const channel = getSetting(db, 'channel', { enabled: false });
-    const ledger = user
-      ? db.prepare(`SELECT * FROM credit_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 20`).all(user.id)
-      : [];
+    const ledger = user ? db.listUserLedger(user.id, 20) : [];
 
     sendHtml(res, 200, renderPortalPage({ req, user, tariffs, channel, ledger }));
     return true;

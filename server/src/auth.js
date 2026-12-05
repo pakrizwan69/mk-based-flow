@@ -41,7 +41,6 @@ function buildUserDto(user) {
   const unlimited = plan === 'unlimited';
   const balance = unlimited ? null : Number(user.credit_balance ?? planInfo.credits ?? 0);
   const planCredits = unlimited ? null : Number(user.plan_credits ?? planInfo.credits ?? 45000);
-  // Keep daysLeft numeric even for lifetime plans so popup.js doesn't show an infinite loading skeleton.
   const daysLeft = user.expires_at ? computeDaysLeft(user.expires_at) : 9999;
 
   return {
@@ -64,15 +63,20 @@ function buildUserDto(user) {
   };
 }
 
-function createSession(db, { userId, kind, deviceId = '', userAgent = '', ip = '', ttlDays = 30 }) {
+function createSession(store, { userId, kind, deviceId = '', userAgent = '', ip = '', ttlDays = 30 }) {
   const prefix = kind === 'admin' ? 'mka_' : (kind === 'web' ? 'mkw_' : 'mkt_');
   const token = generateToken(prefix);
   const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
 
-  db.prepare(`
-    INSERT INTO sessions (token, user_id, kind, device_id, user_agent, ip, expires_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(token, userId, kind, String(deviceId || ''), String(userAgent || '').slice(0, 300), String(ip || ''), expiresAt);
+  store.createSession({
+    token,
+    userId,
+    kind,
+    deviceId: String(deviceId || ''),
+    userAgent: String(userAgent || '').slice(0, 300),
+    ip: String(ip || ''),
+    expiresAt
+  });
 
   return { token, expiresAt };
 }
@@ -87,41 +91,22 @@ function assertUserEligible(user) {
   }
 }
 
-function getSessionUser(db, token) {
-  if (!token) return null;
-  const row = db.prepare(`
-    SELECT
-      s.token AS session_token,
-      s.kind AS session_kind,
-      s.device_id AS session_device_id,
-      s.expires_at AS session_expires_at,
-      u.*
-    FROM sessions s
-    JOIN users u ON u.id = s.user_id
-    WHERE s.token = ?
-  `).get(token);
-
-  if (!row) return null;
-  if (Date.parse(row.session_expires_at) <= Date.now()) {
-    db.prepare(`DELETE FROM sessions WHERE token = ?`).run(token);
-    return null;
-  }
-  db.prepare(`UPDATE sessions SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE token = ?`).run(token);
-  return row;
+function getSessionUser(store, token) {
+  return store.getSessionUser(token);
 }
 
-function authenticateMember(db, req) {
+function authenticateMember(store, req) {
   const token = extractExtensionToken(req);
   if (!token) throw new HttpError(401, 'Authentication required. Please sign in.');
-  const user = getSessionUser(db, token);
+  const user = getSessionUser(store, token);
   assertUserEligible(user);
   return user;
 }
 
-function authenticateAdmin(db, req) {
+function authenticateAdmin(store, req) {
   const token = extractAdminToken(req);
   if (!token) throw new HttpError(401, 'Admin authentication required.');
-  const user = getSessionUser(db, token);
+  const user = getSessionUser(store, token);
   if (!user || user.role !== 'admin' || user.session_kind !== 'admin') {
     throw new HttpError(401, 'Invalid or expired admin session.');
   }
@@ -131,49 +116,12 @@ function authenticateAdmin(db, req) {
   return user;
 }
 
-function registerUserDevice(db, user, deviceId, ip = '') {
-  const cleanId = String(deviceId || '').trim();
-  if (!cleanId) return;
-
-  const existing = db.prepare(`SELECT id FROM user_devices WHERE user_id = ? AND device_id = ?`).get(user.id, cleanId);
-  if (existing) {
-    db.prepare(`
-      UPDATE user_devices SET last_ip = ?, last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
-    `).run(ip, existing.id);
-    return;
-  }
-
-  const countRow = db.prepare(`SELECT COUNT(*) AS cnt FROM user_devices WHERE user_id = ?`).get(user.id);
-  const maxDevices = Math.max(1, Number(user.max_devices || 1));
-  if (countRow.cnt >= maxDevices) {
-    throw new HttpError(
-      403,
-      `Device limit reached (${maxDevices} device${maxDevices === 1 ? '' : 's'} allowed). Ask your admin to reset devices.`
-    );
-  }
-
-  db.prepare(`
-    INSERT INTO user_devices (user_id, device_id, last_ip) VALUES (?, ?, ?)
-  `).run(user.id, cleanId, ip);
+function registerUserDevice(store, user, deviceId, ip = '') {
+  return store.registerUserDevice(user, deviceId, ip);
 }
 
-function getAvailableSlotsForUser(db, user) {
-  let rows;
-  if (user.assigned_slot_id) {
-    rows = db.prepare(`
-      SELECT id, name, version, cookie_count, status, earliest_expiry
-      FROM cookie_sessions
-      WHERE id = ? AND status = 'active'
-    `).all(user.assigned_slot_id);
-  } else {
-    rows = db.prepare(`
-      SELECT id, name, version, cookie_count, status, earliest_expiry
-      FROM cookie_sessions
-      WHERE status = 'active'
-      ORDER BY id ASC
-    `).all();
-  }
-
+function getAvailableSlotsForUser(store, user) {
+  const rows = store.listActiveCookieSlots(user.assigned_slot_id || null);
   const slots = rows.map(r => ({
     key: String(r.id),
     id: r.id,

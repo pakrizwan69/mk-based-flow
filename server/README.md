@@ -34,9 +34,18 @@ node src/reset-admin.js pakflow@gmail.com NewStrongPass123!
 3. Create a member user and upload a Google Flow cookie session in `/admin/`.
 4. Sign in via the extension popup or via **Sign in via Web Portal**.
 
-## Hosting on `flowbyrizi.site` (Reverse Proxy)
+## Hosting on `flowbyrizi.site` (Hostinger / VPS)
 
-Point DNS (`flowbyrizi.site`) to your server running `node src/server.js` (port `4000`), and forward HTTPS traffic (`443`) to `http://127.0.0.1:4000` with `X-Forwarded-Proto` and `X-Forwarded-Host` headers (Nginx / Caddy / Cloudflare Tunnel).
+### Hostinger Node.js Web App (hPanel)
+- **Framework preset:** Express / Node.js
+- **Root directory:** `/` (repository root)
+- **Entry file:** `server.js`
+- **Build command:** `npm run build`
+- **Start command:** `npm start`
+- **Node.js version:** `20.x` or `22.x` (automatically uses `node:sqlite` on Node 22.13+/24+ or built-in atomic JSON store on Node 18/20/22.x with zero native C++ dependencies)
+
+### VPS Reverse Proxy
+Point DNS (`flowbyrizi.site`) to your server running `node server.js` (port `4000` by default or `PORT` env), and forward HTTPS traffic (`443`) to `http://127.0.0.1:4000` with `X-Forwarded-Proto` and `X-Forwarded-Host` headers (Nginx / Caddy / Cloudflare Tunnel).
 
 ## Features Included
 

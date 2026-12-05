@@ -15,18 +15,17 @@ const {
 const { authenticateAdmin, createSession, buildUserDto } = require('../auth');
 const { buildExtensionZipBuffer } = require('../buildExtensionZip');
 
-function formatAdminUserRow(db, u) {
+function formatAdminUserRow(store, u, counts = null) {
   const dto = buildUserDto(u);
-  const devRow = db.prepare(`SELECT COUNT(*) AS cnt FROM user_devices WHERE user_id = ?`).get(u.id);
-  const sessRow = db.prepare(`SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND kind != 'admin' AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).get(u.id);
+  const { deviceCount, activeSessionCount } = counts || store.getUserCounts(u.id);
   const expired = isUserExpired(u);
   return {
     ...dto,
     daysLeftRaw: computeDaysLeft(u.expires_at),
     expired,
     effectiveStatus: u.status !== 'active' ? 'suspended' : (expired ? 'expired' : 'active'),
-    deviceCount: devRow?.cnt || 0,
-    activeSessionCount: sessRow?.cnt || 0,
+    deviceCount,
+    activeSessionCount,
     notes: u.notes || '',
     createdAt: u.created_at,
     updatedAt: u.updated_at
@@ -67,21 +66,20 @@ function isHttpsRequest(req) {
   return proto === 'https' || Boolean(req.socket?.encrypted);
 }
 
-async function handleAdminApi({ req, res, pathname, url, db, config }) {
-  // Admin Login
+async function handleAdminApi({ req, res, pathname, url, db: store, config }) {
   if (req.method === 'POST' && pathname === '/api/admin/login') {
     const body = await readJson(req);
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (!email || !password) throw new HttpError(400, 'Email and password are required.');
 
-    const user = db.prepare(`SELECT * FROM users WHERE email = ?`).get(email);
+    const user = store.getUserByEmail(email);
     if (!user || user.role !== 'admin' || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Invalid admin credentials.');
     }
     if (user.status !== 'active') throw new HttpError(403, 'Admin account is disabled.');
 
-    const { token, expiresAt } = createSession(db, {
+    const { token, expiresAt } = createSession(store, {
       userId: user.id,
       kind: 'admin',
       userAgent: req.headers['user-agent'] || '',
@@ -100,17 +98,15 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Admin Logout
   if (req.method === 'POST' && pathname === '/api/admin/logout') {
-    const admin = authenticateAdmin(db, req);
-    db.prepare(`DELETE FROM sessions WHERE token = ?`).run(admin.session_token);
+    const admin = authenticateAdmin(store, req);
+    store.deleteSession(admin.session_token);
     sendJson(res, 200, { success: true }, { 'Set-Cookie': 'mk_admin_token=; Path=/; HttpOnly; Max-Age=0' });
     return true;
   }
 
-  // All remaining /api/admin/* endpoints require admin auth
   if (!pathname.startsWith('/api/admin/')) return false;
-  const admin = authenticateAdmin(db, req);
+  const admin = authenticateAdmin(store, req);
 
   if (req.method === 'GET' && pathname === '/api/admin/me') {
     sendJson(res, 200, {
@@ -120,7 +116,6 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Download pre-configured Chrome extension ZIP
   if (req.method === 'GET' && pathname === '/api/admin/extension-zip') {
     const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (req.socket?.encrypted ? 'https' : 'http');
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${config.port}`);
@@ -138,9 +133,8 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Overview stats
   if (req.method === 'GET' && pathname === '/api/admin/overview') {
-    const allUsers = db.prepare(`SELECT * FROM users`).all();
+    const { allUsers, slotsStats, usageStats, reportsCount, recentLedger } = store.getOverviewData();
     let activeMembers = 0;
     let suspendedMembers = 0;
     let expiredMembers = 0;
@@ -156,32 +150,6 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       }
     }
 
-    const slotsStats = db.prepare(`
-      SELECT
-        COUNT(*) AS total,
-        SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
-      FROM cookie_sessions
-    `).get();
-
-    const usageStats = db.prepare(`
-      SELECT
-        COUNT(*) AS totalCharges,
-        COALESCE(SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END), 0) AS totalCreditsSpent,
-        SUM(CASE WHEN kind = 'generation' THEN 1 ELSE 0 END) AS totalVideos,
-        SUM(CASE WHEN kind = 'download_4k' THEN 1 ELSE 0 END) AS total4kDownloads
-      FROM credit_ledger
-      WHERE kind IN ('generation', 'download_4k')
-    `).get();
-
-    const reportsCount = db.prepare(`SELECT COUNT(*) AS cnt FROM expiry_reports`).get();
-    const recentLedger = db.prepare(`
-      SELECT l.*, u.email AS user_email, u.name AS user_name
-      FROM credit_ledger l
-      JOIN users u ON u.id = l.user_id
-      ORDER BY l.id DESC
-      LIMIT 15
-    `).all();
-
     sendJson(res, 200, {
       success: true,
       stats: {
@@ -196,16 +164,15 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
         totalCreditsSpent: usageStats?.totalCreditsSpent || 0,
         totalVideos: usageStats?.totalVideos || 0,
         total4kDownloads: usageStats?.total4kDownloads || 0,
-        openReports: reportsCount?.cnt || 0
+        openReports: reportsCount || 0
       },
       recentLedger
     });
     return true;
   }
 
-  // Export Users CSV
   if (req.method === 'GET' && pathname === '/api/admin/users/export') {
-    const rows = db.prepare(`SELECT * FROM users ORDER BY id DESC`).all();
+    const rows = store.listUsersWithCounts().map(item => item.user);
     const lines = [
       ['ID', 'Name', 'Email', 'Role', 'Status', 'Plan', 'Balance', 'ExpiresAt', 'MaxDevices', 'Notes', 'CreatedAt'].join(',')
     ];
@@ -223,30 +190,29 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // List Users
   if (req.method === 'GET' && pathname === '/api/admin/users') {
     const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
     const statusFilter = String(url.searchParams.get('status') || '').trim();
     const planFilter = String(url.searchParams.get('plan') || '').trim();
     const includeAdmins = url.searchParams.get('includeAdmins') === '1';
 
-    let rows = db.prepare(`SELECT * FROM users ORDER BY id DESC`).all();
-    rows = rows.map(u => formatAdminUserRow(db, u)).filter(u => {
-      if (!includeAdmins && u.role === 'admin') return false;
-      if (statusFilter && u.effectiveStatus !== statusFilter) return false;
-      if (planFilter && u.creditPlan !== planFilter) return false;
-      if (q) {
-        const hay = `${u.name} ${u.email} ${u.notes}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const rows = store.listUsersWithCounts()
+      .map(item => formatAdminUserRow(store, item.user, item))
+      .filter(u => {
+        if (!includeAdmins && u.role === 'admin') return false;
+        if (statusFilter && u.effectiveStatus !== statusFilter) return false;
+        if (planFilter && u.creditPlan !== planFilter) return false;
+        if (q) {
+          const hay = `${u.name} ${u.email} ${u.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
 
     sendJson(res, 200, { success: true, users: rows });
     return true;
   }
 
-  // Create User
   if (req.method === 'POST' && pathname === '/api/admin/users') {
     const body = await readJson(req);
     const name = String(body.name || '').trim();
@@ -259,18 +225,15 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
 
     if (!email || !email.includes('@')) throw new HttpError(400, 'Please enter a valid email address.');
     if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters.');
-
-    const existing = db.prepare(`SELECT id FROM users WHERE email = ?`).get(email);
-    if (existing) throw new HttpError(409, 'A user with this email already exists.');
+    if (store.getUserByEmail(email)) throw new HttpError(409, 'A user with this email already exists.');
 
     const maxDevicesRaw = Number(body.maxDevices ?? 1);
     const maxDevices = Number.isInteger(maxDevicesRaw) && maxDevicesRaw >= 1 && maxDevicesRaw <= 50 ? maxDevicesRaw : 1;
 
     const assignedSlotId = parseOptionalInt(body.assignedSlotId);
     if (Number.isNaN(assignedSlotId)) throw new HttpError(400, 'Invalid assigned slot ID.');
-    if (assignedSlotId !== null) {
-      const slotExists = db.prepare(`SELECT id FROM cookie_sessions WHERE id = ?`).get(assignedSlotId);
-      if (!slotExists) throw new HttpError(400, 'Assigned cookie session does not exist.');
+    if (assignedSlotId !== null && !store.getCookieSessionById(assignedSlotId)) {
+      throw new HttpError(400, 'Assigned cookie session does not exist.');
     }
 
     let expiresAt = computeExpiresAtFromInput(body);
@@ -290,52 +253,39 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       planCredits = planInfo.credits;
     }
 
-    const passwordHash = hashPassword(password);
-    const notes = String(body.notes || '').slice(0, 1000);
+    const created = store.createUser({
+      name: name || email.split('@')[0],
+      email,
+      passwordHash: hashPassword(password),
+      role,
+      status,
+      creditPlan: plan,
+      creditBalance: balance,
+      planCredits,
+      expiresAt,
+      maxDevices,
+      assignedSlotId,
+      notes: String(body.notes || '').slice(0, 1000),
+      ledgerNote: `Account created (${planInfo.label}) by ${admin.email}`
+    });
 
-    db.exec('BEGIN IMMEDIATE');
-    let createdId;
-    try {
-      const info = db.prepare(`
-        INSERT INTO users (name, email, password_hash, role, status, credit_plan, credit_balance, plan_credits, expires_at, max_devices, assigned_slot_id, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(name || email.split('@')[0], email, passwordHash, role, status, plan, balance, planCredits, expiresAt, maxDevices, assignedSlotId, notes);
-      createdId = info.lastInsertRowid;
-
-      db.prepare(`
-        INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-        VALUES (?, NULL, 'plan_assign', NULL, ?, ?, ?)
-      `).run(createdId, balance ?? 0, balance, `Account created (${planInfo.label}) by ${admin.email}`);
-      db.exec('COMMIT');
-    } catch (err) {
-      try { db.exec('ROLLBACK'); } catch { /* noop */ }
-      throw err;
-    }
-
-    const created = db.prepare(`SELECT * FROM users WHERE id = ?`).get(createdId);
-    sendJson(res, 201, { success: true, user: formatAdminUserRow(db, created) });
+    sendJson(res, 201, { success: true, user: formatAdminUserRow(store, created) });
     return true;
   }
 
-  // User Detail / Update / Delete / Actions
   const userDetailMatch = pathname.match(/^\/api\/admin\/users\/(\d+)$/);
   if (userDetailMatch) {
     const userId = Number(userDetailMatch[1]);
-    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
+    const user = store.getUserById(userId);
     if (!user) throw new HttpError(404, 'User not found.');
 
     if (req.method === 'GET') {
-      const devices = db.prepare(`SELECT * FROM user_devices WHERE user_id = ? ORDER BY last_seen_at DESC`).all(userId);
-      const sessions = db.prepare(`
-        SELECT token, kind, device_id, user_agent, ip, created_at, last_seen_at, expires_at
-        FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC
-      `).all(userId);
-      const ledger = db.prepare(`
-        SELECT * FROM credit_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 50
-      `).all(userId);
+      const devices = store.listUserDevices(userId);
+      const sessions = store.listUserSessions(userId);
+      const ledger = store.listUserLedger(userId, 50);
       sendJson(res, 200, {
         success: true,
-        user: formatAdminUserRow(db, user),
+        user: formatAdminUserRow(store, user),
         devices,
         sessions: sessions.map(s => ({ ...s, tokenPreview: s.token.slice(0, 10) + '…' })),
         ledger
@@ -350,8 +300,8 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       if (!nextEmail || !nextEmail.includes('@')) throw new HttpError(400, 'Invalid email address.');
 
       if (nextEmail !== user.email) {
-        const dup = db.prepare(`SELECT id FROM users WHERE email = ? AND id != ?`).get(nextEmail, userId);
-        if (dup) throw new HttpError(409, 'Email is already in use by another account.');
+        const dup = store.getUserByEmail(nextEmail);
+        if (dup && dup.id !== userId) throw new HttpError(409, 'Email is already in use by another account.');
       }
 
       let nextPasswordHash = user.password_hash;
@@ -425,150 +375,75 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       if (body.assignedSlotId !== undefined) {
         nextAssignedSlotId = parseOptionalInt(body.assignedSlotId);
         if (Number.isNaN(nextAssignedSlotId)) throw new HttpError(400, 'Invalid assigned slot ID.');
-        if (nextAssignedSlotId !== null) {
-          const exists = db.prepare(`SELECT id FROM cookie_sessions WHERE id = ?`).get(nextAssignedSlotId);
-          if (!exists) throw new HttpError(400, 'Assigned cookie session not found.');
+        if (nextAssignedSlotId !== null && !store.getCookieSessionById(nextAssignedSlotId)) {
+          throw new HttpError(400, 'Assigned cookie session not found.');
         }
       }
 
       const nextNotes = body.notes !== undefined ? String(body.notes || '').slice(0, 1000) : user.notes;
+      const updated = store.updateUser(userId, {
+        name: nextName,
+        email: nextEmail,
+        passwordHash: nextPasswordHash,
+        role: nextRole,
+        status: nextStatus,
+        creditPlan: nextPlan,
+        creditBalance: nextBalance,
+        planCredits: nextPlanCredits,
+        expiresAt: nextExpiresAt,
+        maxDevices: nextMaxDevices,
+        assignedSlotId: nextAssignedSlotId,
+        notes: nextNotes
+      }, ledgerNote);
 
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        db.prepare(`
-          UPDATE users SET
-            name = ?, email = ?, password_hash = ?, role = ?, status = ?,
-            credit_plan = ?, credit_balance = ?, plan_credits = ?,
-            expires_at = ?, max_devices = ?, assigned_slot_id = ?, notes = ?,
-            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-          WHERE id = ?
-        `).run(
-          nextName, nextEmail, nextPasswordHash, nextRole, nextStatus,
-          nextPlan, nextBalance, nextPlanCredits,
-          nextExpiresAt, nextMaxDevices, nextAssignedSlotId, nextNotes,
-          userId
-        );
-
-        if (ledgerNote) {
-          db.prepare(`
-            INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-            VALUES (?, NULL, 'plan_assign', NULL, ?, ?, ?)
-          `).run(userId, nextBalance ?? 0, nextBalance, ledgerNote);
-        }
-        db.exec('COMMIT');
-      } catch (err) {
-        try { db.exec('ROLLBACK'); } catch { /* noop */ }
-        throw err;
-      }
-
-      const updated = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
-      sendJson(res, 200, { success: true, user: formatAdminUserRow(db, updated) });
+      sendJson(res, 200, { success: true, user: formatAdminUserRow(store, updated) });
       return true;
     }
 
     if (req.method === 'DELETE') {
       if (userId === admin.id) throw new HttpError(400, 'You cannot delete your own admin account.');
-      db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
+      store.deleteUser(userId);
       sendJson(res, 200, { success: true });
       return true;
     }
   }
 
-  // Adjust credits endpoint
   const adjustMatch = req.method === 'POST' && pathname.match(/^\/api\/admin\/users\/(\d+)\/adjust-credits$/);
   if (adjustMatch) {
     const userId = Number(adjustMatch[1]);
     const body = await readJson(req);
     const mode = body.mode === 'reset_plan' ? 'reset_plan' : 'delta';
     const note = String(body.note || '').trim().slice(0, 300);
-
-    let updated;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
-      if (!user) throw new HttpError(404, 'User not found.');
-      const planInfo = PLAN_DEFAULTS[user.credit_plan] || PLAN_DEFAULTS.credits_45000;
-
-      if (mode === 'reset_plan') {
-        const nextBal = planInfo.unlimited ? null : planInfo.credits;
-        db.prepare(`
-          UPDATE users SET credit_balance = ?, plan_credits = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
-        `).run(nextBal, nextBal, userId);
-        db.prepare(`
-          INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-          VALUES (?, NULL, 'plan_assign', NULL, ?, ?, ?)
-        `).run(userId, nextBal ?? 0, nextBal, note || `Reset balance to ${planInfo.label} by ${admin.email}`);
-      } else {
-        if (planInfo.unlimited) {
-          throw new HttpError(400, 'User is on Unlimited plan. Switch to a numeric plan first to adjust credits.');
-        }
-        const delta = Number(body.delta);
-        if (!Number.isInteger(delta) || delta === 0) {
-          throw new HttpError(400, 'Credit delta must be a non-zero whole number.');
-        }
-        const current = Number(user.credit_balance ?? 0);
-        const nextBal = Math.max(0, current + delta);
-        const actualDelta = nextBal - current;
-        db.prepare(`
-          UPDATE users SET credit_balance = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
-        `).run(nextBal, userId);
-        db.prepare(`
-          INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-          VALUES (?, NULL, 'admin_adjust', NULL, ?, ?, ?)
-        `).run(userId, actualDelta, nextBal, note || `Manual adjustment (${actualDelta > 0 ? '+' : ''}${actualDelta}) by ${admin.email}`);
-      }
-      db.exec('COMMIT');
-      updated = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
-    } catch (err) {
-      try { db.exec('ROLLBACK'); } catch { /* noop */ }
-      throw err;
-    }
-
-    sendJson(res, 200, { success: true, user: formatAdminUserRow(db, updated) });
+    const updated = store.adjustUserCredits({ userId, mode, delta: Number(body.delta), note, adminEmail: admin.email });
+    sendJson(res, 200, { success: true, user: formatAdminUserRow(store, updated) });
     return true;
   }
 
-  // Reset bound devices
   const resetDevMatch = req.method === 'POST' && pathname.match(/^\/api\/admin\/users\/(\d+)\/reset-devices$/);
   if (resetDevMatch) {
     const userId = Number(resetDevMatch[1]);
     const body = await readJson(req);
-    const user = db.prepare(`SELECT id FROM users WHERE id = ?`).get(userId);
+    const user = store.getUserById(userId);
     if (!user) throw new HttpError(404, 'User not found.');
-
-    if (body.deviceId) {
-      db.prepare(`DELETE FROM user_devices WHERE user_id = ? AND device_id = ?`).run(userId, String(body.deviceId));
-    } else {
-      db.prepare(`DELETE FROM user_devices WHERE user_id = ?`).run(userId);
-    }
-    if (body.revokeSessions) {
-      db.prepare(`DELETE FROM sessions WHERE user_id = ? AND kind != 'admin'`).run(userId);
-    }
-    const updated = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
-    sendJson(res, 200, { success: true, user: formatAdminUserRow(db, updated) });
+    store.resetUserDevices(userId, body.deviceId || null, Boolean(body.revokeSessions));
+    const updated = store.getUserById(userId);
+    sendJson(res, 200, { success: true, user: formatAdminUserRow(store, updated) });
     return true;
   }
 
-  // Revoke active member sessions (force logout)
   const revokeSessMatch = req.method === 'POST' && pathname.match(/^\/api\/admin\/users\/(\d+)\/revoke-sessions$/);
   if (revokeSessMatch) {
     const userId = Number(revokeSessMatch[1]);
-    const user = db.prepare(`SELECT id FROM users WHERE id = ?`).get(userId);
+    const user = store.getUserById(userId);
     if (!user) throw new HttpError(404, 'User not found.');
-    db.prepare(`DELETE FROM sessions WHERE user_id = ? AND kind != 'admin'`).run(userId);
-    const updated = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId);
-    sendJson(res, 200, { success: true, user: formatAdminUserRow(db, updated) });
+    store.revokeUserSessions(userId);
+    const updated = store.getUserById(userId);
+    sendJson(res, 200, { success: true, user: formatAdminUserRow(store, updated) });
     return true;
   }
 
-  // Cookie Sessions CRUD
   if (req.method === 'GET' && pathname === '/api/admin/cookies') {
-    const rows = db.prepare(`
-      SELECT id, name, cookie_count, version, status, earliest_expiry, notes, last_report_reason, last_reported_at, report_count, created_at, updated_at
-      FROM cookie_sessions
-      ORDER BY id ASC
-    `).all();
-    sendJson(res, 200, { success: true, sessions: rows });
+    sendJson(res, 200, { success: true, sessions: store.listCookieSessionsSummary() });
     return true;
   }
 
@@ -592,32 +467,32 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     const notes = String(body.notes || '').slice(0, 1000);
     const validated = validateCookieExport(body.cookiesJson ?? body.cookies);
 
-    const info = db.prepare(`
-      INSERT INTO cookie_sessions (name, cookies_json, cookie_count, version, status, earliest_expiry, notes)
-      VALUES (?, ?, ?, 1, ?, ?, ?)
-    `).run(name, JSON.stringify(validated.cookies), validated.cookieCount, status, validated.earliestExpiry, notes);
-
-    const created = db.prepare(`
-      SELECT id, name, cookie_count, version, status, earliest_expiry, notes, last_report_reason, last_reported_at, report_count, created_at, updated_at
-      FROM cookie_sessions WHERE id = ?
-    `).get(info.lastInsertRowid);
-    sendJson(res, 201, { success: true, session: created, validation: { allExpired: validated.allExpired, skippedNonGoogle: validated.skippedNonGoogle } });
+    const created = store.createCookieSession({
+      name,
+      cookiesJson: JSON.stringify(validated.cookies),
+      cookieCount: validated.cookieCount,
+      status,
+      earliestExpiry: validated.earliestExpiry,
+      notes
+    });
+    sendJson(res, 201, {
+      success: true,
+      session: created,
+      validation: { allExpired: validated.allExpired, skippedNonGoogle: validated.skippedNonGoogle }
+    });
     return true;
   }
 
   const cookieItemMatch = pathname.match(/^\/api\/admin\/cookies\/(\d+)$/);
   if (cookieItemMatch) {
     const id = Number(cookieItemMatch[1]);
-    const existing = db.prepare(`SELECT * FROM cookie_sessions WHERE id = ?`).get(id);
+    const existing = store.getCookieSessionById(id);
     if (!existing) throw new HttpError(404, 'Cookie session not found.');
 
     if (req.method === 'GET') {
       sendJson(res, 200, {
         success: true,
-        session: {
-          ...existing,
-          cookies: JSON.parse(existing.cookies_json)
-        }
+        session: { ...existing, cookies: JSON.parse(existing.cookies_json) }
       });
       return true;
     }
@@ -644,89 +519,53 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
         clearReports = true;
       }
 
-      db.prepare(`
-        UPDATE cookie_sessions SET
-          name = ?, cookies_json = ?, cookie_count = ?, version = ?, status = ?,
-          earliest_expiry = ?, notes = ?,
-          last_report_reason = CASE WHEN ? THEN '' ELSE last_report_reason END,
-          report_count = CASE WHEN ? THEN 0 ELSE report_count END,
-          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        WHERE id = ?
-      `).run(
-        nextName, nextCookiesJson, nextCookieCount, nextVersion, nextStatus,
-        nextEarliestExpiry, nextNotes, clearReports ? 1 : 0, clearReports ? 1 : 0, id
-      );
-
-      const updated = db.prepare(`
-        SELECT id, name, cookie_count, version, status, earliest_expiry, notes, last_report_reason, last_reported_at, report_count, created_at, updated_at
-        FROM cookie_sessions WHERE id = ?
-      `).get(id);
+      const updated = store.updateCookieSession(id, {
+        name: nextName,
+        cookiesJson: nextCookiesJson,
+        cookieCount: nextCookieCount,
+        version: nextVersion,
+        status: nextStatus,
+        earliestExpiry: nextEarliestExpiry,
+        notes: nextNotes,
+        clearReports
+      });
       sendJson(res, 200, { success: true, session: updated });
       return true;
     }
 
     if (req.method === 'DELETE') {
-      db.prepare(`UPDATE users SET assigned_slot_id = NULL WHERE assigned_slot_id = ?`).run(id);
-      db.prepare(`UPDATE users SET active_slot_id = NULL WHERE active_slot_id = ?`).run(id);
-      db.prepare(`DELETE FROM cookie_sessions WHERE id = ?`).run(id);
+      store.deleteCookieSession(id);
       sendJson(res, 200, { success: true });
       return true;
     }
   }
 
-  // Global Ledger
   if (req.method === 'GET' && pathname === '/api/admin/ledger') {
     const limit = Math.min(200, Math.max(10, Number(url.searchParams.get('limit') || 100)));
-    const kindFilter = String(url.searchParams.get('kind') || '').trim();
-    const userIdFilter = Number(url.searchParams.get('userId') || 0);
-
-    const conditions = [];
-    const params = [];
-    if (kindFilter) { conditions.push('l.kind = ?'); params.push(kindFilter); }
-    if (userIdFilter > 0) { conditions.push('l.user_id = ?'); params.push(userIdFilter); }
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    const rows = db.prepare(`
-      SELECT l.*, u.email AS user_email, u.name AS user_name
-      FROM credit_ledger l
-      JOIN users u ON u.id = l.user_id
-      ${where}
-      ORDER BY l.id DESC
-      LIMIT ?
-    `).all(...params, limit);
-
-    sendJson(res, 200, { success: true, entries: rows });
+    const kind = String(url.searchParams.get('kind') || '').trim();
+    const userId = Number(url.searchParams.get('userId') || 0);
+    sendJson(res, 200, { success: true, entries: store.listLedger({ kind, userId, limit }) });
     return true;
   }
 
-  // Expiry Reports
   if (req.method === 'GET' && pathname === '/api/admin/reports') {
-    const reports = db.prepare(`
-      SELECT r.*, u.email AS user_email
-      FROM expiry_reports r
-      LEFT JOIN users u ON u.id = r.user_id
-      ORDER BY r.id DESC
-      LIMIT 100
-    `).all();
-    sendJson(res, 200, { success: true, reports });
+    sendJson(res, 200, { success: true, reports: store.listExpiryReports(100) });
     return true;
   }
 
   if (req.method === 'DELETE' && pathname === '/api/admin/reports') {
-    db.prepare(`DELETE FROM expiry_reports`).run();
-    db.prepare(`UPDATE cookie_sessions SET report_count = 0, last_report_reason = ''`).run();
+    store.clearExpiryReports();
     sendJson(res, 200, { success: true });
     return true;
   }
 
-  // Settings (tariffs, proxy, channel, admin password)
   if (req.method === 'GET' && pathname === '/api/admin/settings') {
     sendJson(res, 200, {
       success: true,
-      tariffs: normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS)),
-      proxy: getSetting(db, 'proxy', { enabled: false, scheme: 'PROXY', host: '', port: 3128, username: '', password: '' }),
-      channel: getSetting(db, 'channel', { enabled: false, title: '', link: '' }),
-      portal: getSetting(db, 'portal', { brandName: 'Pakflow', supportUrl: '' })
+      tariffs: normalizeTariffs(getSetting(store, 'tariffs', DEFAULT_TARIFFS)),
+      proxy: getSetting(store, 'proxy', { enabled: false, scheme: 'PROXY', host: '', port: 3128, username: '', password: '' }),
+      channel: getSetting(store, 'channel', { enabled: false, title: '', link: '' }),
+      portal: getSetting(store, 'portal', { brandName: 'Pakflow', supportUrl: '' })
     });
     return true;
   }
@@ -734,7 +573,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
   if (req.method === 'PUT' && pathname === '/api/admin/settings') {
     const body = await readJson(req);
     if (body.tariffs !== undefined) {
-      setSetting(db, 'tariffs', normalizeTariffs(body.tariffs));
+      setSetting(store, 'tariffs', normalizeTariffs(body.tariffs));
     }
     if (body.proxy !== undefined) {
       const p = body.proxy || {};
@@ -744,7 +583,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       if (p.enabled && (!String(p.host || '').trim() || !Number.isInteger(port) || port < 1 || port > 65535)) {
         throw new HttpError(400, 'Valid proxy host and port (1-65535) are required when proxy is enabled.');
       }
-      setSetting(db, 'proxy', {
+      setSetting(store, 'proxy', {
         enabled: Boolean(p.enabled),
         scheme,
         host: String(p.host || '').trim(),
@@ -755,7 +594,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     }
     if (body.channel !== undefined) {
       const c = body.channel || {};
-      setSetting(db, 'channel', {
+      setSetting(store, 'channel', {
         enabled: Boolean(c.enabled),
         title: String(c.title || 'Follow Pakflow on WhatsApp').trim(),
         link: String(c.link || '').trim()
@@ -763,7 +602,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     }
     if (body.portal !== undefined) {
       const pt = body.portal || {};
-      setSetting(db, 'portal', {
+      setSetting(store, 'portal', {
         brandName: String(pt.brandName || 'Pakflow').trim(),
         supportUrl: String(pt.supportUrl || '').trim()
       });
@@ -773,16 +612,15 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       if (!verifyPassword(cur, admin.password_hash)) {
         throw new HttpError(400, 'Current admin password is incorrect.');
       }
-      const nextHash = hashPassword(String(body.newAdminPassword));
-      db.prepare(`UPDATE users SET password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(nextHash, admin.id);
+      store.updatePasswordById(admin.id, hashPassword(String(body.newAdminPassword)));
     }
 
     sendJson(res, 200, {
       success: true,
-      tariffs: normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS)),
-      proxy: getSetting(db, 'proxy', {}),
-      channel: getSetting(db, 'channel', {}),
-      portal: getSetting(db, 'portal', {})
+      tariffs: normalizeTariffs(getSetting(store, 'tariffs', DEFAULT_TARIFFS)),
+      proxy: getSetting(store, 'proxy', {}),
+      channel: getSetting(store, 'channel', {}),
+      portal: getSetting(store, 'portal', {})
     });
     return true;
   }

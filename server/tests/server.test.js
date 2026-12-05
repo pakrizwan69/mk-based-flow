@@ -50,9 +50,10 @@ function makeSampleCookies(expOffsetSec = 86400 * 30) {
   ];
 }
 
-async function startTestServer() {
+async function startTestServer(dbDriver = 'auto') {
   const { server, db, config } = createApp({
     dbPath: ':memory:',
+    dbDriver,
     port: 0,
     host: '127.0.0.1',
     adminEmail: 'admin@test.local',
@@ -92,8 +93,9 @@ async function reqJson(baseUrl, pathStr, options = {}) {
   return { status: res.status, headers: res.headers, text, json };
 }
 
-test('Full end-to-end admin + extension + portal integration', async () => {
-  const srv = await startTestServer();
+for (const dbDriver of ['sqlite', 'json']) {
+test(`Full end-to-end admin + extension + portal integration (${dbDriver})`, async () => {
+  const srv = await startTestServer(dbDriver);
   try {
     const { baseUrl } = srv;
 
@@ -394,3 +396,4 @@ test('Full end-to-end admin + extension + portal integration', async () => {
     await srv.close();
   }
 });
+}

@@ -18,13 +18,13 @@ const {
 
 const CHARGE_ID_PATTERN = /^(?:flow|download4k):[a-f0-9]{64}$/i;
 
-function getTariffs(db) {
-  return normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS));
+function getTariffs(store) {
+  return normalizeTariffs(getSetting(store, 'tariffs', DEFAULT_TARIFFS));
 }
 
-function getCreditsResponse(db, user) {
+function getCreditsResponse(store, user) {
   const dto = buildUserDto(user);
-  const tariffs = getTariffs(db);
+  const tariffs = getTariffs(store);
   return {
     success: true,
     balance: dto.balance,
@@ -36,7 +36,7 @@ function getCreditsResponse(db, user) {
   };
 }
 
-function getSlotCookiesForUser(db, user, slotKey) {
+function getSlotCookiesForUser(store, user, slotKey) {
   const slotId = Number(slotKey);
   if (!Number.isInteger(slotId) || slotId <= 0) {
     throw new HttpError(400, 'Invalid session slot ID.');
@@ -45,7 +45,7 @@ function getSlotCookiesForUser(db, user, slotKey) {
     throw new HttpError(403, 'You do not have access to that session slot.');
   }
 
-  const slot = db.prepare(`SELECT * FROM cookie_sessions WHERE id = ? AND status = 'active'`).get(slotId);
+  const slot = store.getActiveCookieSessionById(slotId);
   if (!slot) {
     throw new HttpError(404, 'Cookie session not found or currently inactive.');
   }
@@ -67,15 +67,13 @@ function getSlotCookiesForUser(db, user, slotKey) {
   };
 }
 
-async function handleExtensionApi({ req, res, pathname, url, db, config }) {
-  // Public endpoint: WhatsApp channel announcement
+async function handleExtensionApi({ req, res, pathname, url, db: store, config }) {
   if (req.method === 'GET' && pathname === '/api/channel') {
-    const channel = getSetting(db, 'channel', { enabled: false, title: '', link: '' });
+    const channel = getSetting(store, 'channel', { enabled: false, title: '', link: '' });
     sendJson(res, 200, { success: true, channel });
     return true;
   }
 
-  // Extension direct email/password login
   if (req.method === 'POST' && pathname === '/api/user/login') {
     const body = await readJson(req);
     const email = String(body.email || '').trim().toLowerCase();
@@ -86,16 +84,16 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
       throw new HttpError(400, 'Email and password are required.');
     }
 
-    const user = db.prepare(`SELECT * FROM users WHERE email = ?`).get(email);
+    const user = store.getUserByEmail(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Invalid email or password.');
     }
 
     assertUserEligible(user);
     const ip = getClientIp(req);
-    registerUserDevice(db, user, deviceId, ip);
+    registerUserDevice(store, user, deviceId, ip);
 
-    const { token, expiresAt } = createSession(db, {
+    const { token, expiresAt } = createSession(store, {
       userId: user.id,
       kind: 'extension',
       deviceId,
@@ -113,10 +111,9 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Primary extension session bootstrap (user + active slots)
   if (req.method === 'GET' && pathname === '/api/extension/session.php') {
-    const user = authenticateMember(db, req);
-    const { slots, activeSlot } = getAvailableSlotsForUser(db, user);
+    const user = authenticateMember(store, req);
+    const { slots, activeSlot } = getAvailableSlotsForUser(store, user);
     sendJson(res, 200, {
       success: true,
       user: buildUserDto(user),
@@ -126,9 +123,8 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Fallback profile endpoint used by background.js
   if (req.method === 'GET' && pathname === '/api/user/me') {
-    const user = authenticateMember(db, req);
+    const user = authenticateMember(store, req);
     sendJson(res, 200, {
       success: true,
       user: buildUserDto(user)
@@ -136,10 +132,9 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Fallback cookie sessions listing
   if (req.method === 'GET' && (pathname === '/api/user/cookie-sessions' || pathname === '/api/cookies')) {
-    const user = authenticateMember(db, req);
-    const { slots, activeSlot } = getAvailableSlotsForUser(db, user);
+    const user = authenticateMember(store, req);
+    const { slots, activeSlot } = getAvailableSlotsForUser(store, user);
     sendJson(res, 200, {
       success: true,
       activeSlot,
@@ -148,9 +143,8 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Switch active slot preference
   if (req.method === 'POST' && pathname === '/api/extension/slot.php') {
-    const user = authenticateMember(db, req);
+    const user = authenticateMember(store, req);
     const body = await readJson(req);
     const slotId = Number(body.slot);
     if (!Number.isInteger(slotId) || slotId <= 0) {
@@ -159,40 +153,37 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     if (user.assigned_slot_id && Number(user.assigned_slot_id) !== slotId) {
       throw new HttpError(403, 'You cannot switch away from your assigned slot.');
     }
-    const exists = db.prepare(`SELECT id FROM cookie_sessions WHERE id = ? AND status = 'active'`).get(slotId);
+    const exists = store.getActiveCookieSessionById(slotId);
     if (!exists) throw new HttpError(404, 'Selected session is not active.');
 
-    db.prepare(`UPDATE users SET active_slot_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(slotId, user.id);
+    store.setUserActiveSlot(user.id, slotId);
     sendJson(res, 200, { success: true, activeSlot: String(slotId) });
     return true;
   }
 
-  // Cookie payload endpoints (both /api/cookies/:id and /api/extension/cookies.php?slot=...)
   if (req.method === 'GET' && pathname === '/api/extension/cookies.php') {
-    const user = authenticateMember(db, req);
+    const user = authenticateMember(store, req);
     const slotParam = url.searchParams.get('slot') || '';
-    sendJson(res, 200, getSlotCookiesForUser(db, user, slotParam));
+    sendJson(res, 200, getSlotCookiesForUser(store, user, slotParam));
     return true;
   }
 
   const cookieByIdMatch = req.method === 'GET' && pathname.match(/^\/api\/cookies\/([^/]+)$/);
   if (cookieByIdMatch) {
-    const user = authenticateMember(db, req);
+    const user = authenticateMember(store, req);
     const slotParam = decodeURIComponent(cookieByIdMatch[1]);
-    sendJson(res, 200, getSlotCookiesForUser(db, user, slotParam));
+    sendJson(res, 200, getSlotCookiesForUser(store, user, slotParam));
     return true;
   }
 
-  // Credits endpoints
   if (req.method === 'GET' && (pathname === '/api/extension/credits.php' || pathname === '/api/user/credits' || pathname === '/api/credits')) {
-    const user = authenticateMember(db, req);
-    sendJson(res, 200, getCreditsResponse(db, user));
+    const user = authenticateMember(store, req);
+    sendJson(res, 200, getCreditsResponse(store, user));
     return true;
   }
 
-  // Atomic idempotent credit charge endpoint
   if (req.method === 'POST' && pathname === '/api/extension/charge.php') {
-    const authedUser = authenticateMember(db, req);
+    const authedUser = authenticateMember(store, req);
     const body = await readJson(req);
     const chargeId = String(body.chargeId || '').trim();
     const isDownload4k = body.kind === 'download_4k';
@@ -208,7 +199,7 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
       throw new HttpError(400, 'Mismatched video generation charge ID.');
     }
 
-    const tariffs = getTariffs(db);
+    const tariffs = getTariffs(store);
     let cost;
     if (isDownload4k) {
       cost = tariffs.downloadCosts.video4k;
@@ -218,106 +209,34 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
       throw new HttpError(400, 'Unknown display model.');
     }
 
-    let resultPayload;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const existing = db.prepare(`SELECT * FROM credit_ledger WHERE charge_id = ?`).get(chargeId);
-      const freshUser = db.prepare(`SELECT * FROM users WHERE id = ?`).get(authedUser.id);
-      assertUserEligible(freshUser);
+    const outcome = store.chargeCredits({
+      userId: authedUser.id,
+      chargeId,
+      isDownload4k,
+      model,
+      cost,
+      assertEligibleFn: assertUserEligible
+    });
 
-      if (existing) {
-        if (existing.user_id !== freshUser.id) {
-          throw new HttpError(409, 'Charge ID conflict.');
-        }
-        db.exec('COMMIT');
-        const dto = buildUserDto(freshUser);
-        const deducted = Math.abs(Number(existing.amount || 0));
-        resultPayload = {
-          success: true,
-          duplicate: true,
-          balance: dto.balance,
-          deducted,
-          cost: deducted,
-          unlimited: dto.unlimited,
-          plan: dto.plan,
-          planCredits: dto.planCredits,
-          modelCosts: tariffs.modelCosts,
-          downloadCosts: tariffs.downloadCosts
-        };
-      } else {
-        const dto = buildUserDto(freshUser);
-        if (dto.unlimited) {
-          db.prepare(`
-            INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-            VALUES (?, ?, ?, ?, 0, NULL, ?)
-          `).run(
-            freshUser.id,
-            chargeId,
-            isDownload4k ? 'download_4k' : 'generation',
-            model,
-            isDownload4k ? '4K download (Unlimited)' : `Video generation (${model}, Unlimited)`
-          );
-          db.exec('COMMIT');
-          resultPayload = {
-            success: true,
-            balance: null,
-            deducted: 0,
-            cost: 0,
-            unlimited: true,
-            plan: 'unlimited',
-            planCredits: null,
-            modelCosts: tariffs.modelCosts,
-            downloadCosts: tariffs.downloadCosts
-          };
-        } else {
-          const currentBalance = Number(freshUser.credit_balance ?? 0);
-          if (currentBalance < cost) {
-            throw new HttpError(402, 'Insufficient Pakflow credits. Please upgrade or top up your account.');
-          }
-          const newBalance = currentBalance - cost;
-          db.prepare(`
-            UPDATE users SET credit_balance = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
-          `).run(newBalance, freshUser.id);
-
-          db.prepare(`
-            INSERT INTO credit_ledger (user_id, charge_id, kind, model, amount, balance_after, note)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).run(
-            freshUser.id,
-            chargeId,
-            isDownload4k ? 'download_4k' : 'generation',
-            model,
-            -cost,
-            newBalance,
-            isDownload4k ? '4K video download' : `Video generation (${model})`
-          );
-          db.exec('COMMIT');
-          resultPayload = {
-            success: true,
-            balance: newBalance,
-            deducted: cost,
-            cost,
-            unlimited: false,
-            plan: dto.plan,
-            planCredits: dto.planCredits,
-            modelCosts: tariffs.modelCosts,
-            downloadCosts: tariffs.downloadCosts
-          };
-        }
-      }
-    } catch (err) {
-      try { db.exec('ROLLBACK'); } catch { /* already rolled back */ }
-      throw err;
-    }
-
-    sendJson(res, 200, resultPayload);
+    const dto = buildUserDto(outcome.user);
+    sendJson(res, 200, {
+      success: true,
+      ...(outcome.duplicate ? { duplicate: true } : {}),
+      balance: dto.balance,
+      deducted: outcome.deducted,
+      cost: outcome.deducted,
+      unlimited: dto.unlimited,
+      plan: dto.plan,
+      planCredits: dto.planCredits,
+      modelCosts: tariffs.modelCosts,
+      downloadCosts: tariffs.downloadCosts
+    });
     return true;
   }
 
-  // Proxy settings endpoint
   if (req.method === 'GET' && pathname === '/api/extension/proxy.php') {
-    authenticateMember(db, req);
-    const proxy = getSetting(db, 'proxy', { enabled: false });
+    authenticateMember(store, req);
+    const proxy = getSetting(store, 'proxy', { enabled: false });
     if (!proxy?.enabled || !proxy.host || !proxy.port) {
       sendJson(res, 200, { success: true, enabled: false, message: 'No single-IP proxy configured.' });
       return true;
@@ -335,34 +254,21 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
     return true;
   }
 
-  // Cookie expiry / sign-in redirect report from extension
   if (req.method === 'POST' && pathname === '/api/extension/report.php') {
-    const user = authenticateMember(db, req);
+    const user = authenticateMember(store, req);
     const body = await readJson(req);
     const slotKey = String(body.slot || '').slice(0, 64);
     const version = Number(body.version || 0);
     const reason = String(body.reason || 'Session expired').slice(0, 300);
 
-    db.prepare(`
-      INSERT INTO expiry_reports (user_id, slot_key, version, reason) VALUES (?, ?, ?, ?)
-    `).run(user.id, slotKey, Number.isFinite(version) ? version : 0, reason);
+    const result = store.recordExpiryReport({
+      userId: user.id,
+      slotKey,
+      version: Number.isFinite(version) ? version : 0,
+      reason
+    });
 
-    const slotId = Number(slotKey);
-    let queued = false;
-    if (Number.isInteger(slotId) && slotId > 0) {
-      const slot = db.prepare(`SELECT id, version FROM cookie_sessions WHERE id = ?`).get(slotId);
-      if (slot) {
-        db.prepare(`
-          UPDATE cookie_sessions
-          SET last_report_reason = ?, last_reported_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), report_count = report_count + 1
-          WHERE id = ?
-        `).run(reason, slotId);
-        // If server already holds a newer version than what the extension reported, queued=false causes immediate resync.
-        queued = Number(slot.version) <= version;
-      }
-    }
-
-    sendJson(res, 200, { success: true, queued });
+    sendJson(res, 200, { success: true, queued: result.queued });
     return true;
   }
 
