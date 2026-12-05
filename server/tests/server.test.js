@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
 
-const { createApp } = require('../src/server');
+const { createApp } = require('../src/app');
 require(path.resolve(__dirname, '../../cookie-core.js'));
 const CookieCore = globalThis.CookieCore;
 const FlowCreditsCore = require(path.resolve(__dirname, '../../credits-core.js'));

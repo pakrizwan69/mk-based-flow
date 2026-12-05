@@ -122,7 +122,13 @@ async function handleAdminApi({ req, res, pathname, url, db: store, config }) {
     const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
     const defaultTarget = isLocalHost ? config.publicUrl : `${proto}://${hostHeader}`;
     const customServer = url.searchParams.get('server') || defaultTarget;
-    const built = buildExtensionZipBuffer({ serverUrl: customServer });
+    let built;
+    try {
+      built = buildExtensionZipBuffer({ serverUrl: customServer });
+    } catch (err) {
+      if (err.status === 404) throw new HttpError(404, err.message);
+      throw err;
+    }
     res.writeHead(200, {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${built.filename}"`,

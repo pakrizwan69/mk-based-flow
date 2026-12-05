@@ -175,6 +175,12 @@ function buildExtensionZipBuffer({ extensionDir, serverUrl = '' } = {}) {
     entries.push({ name: relName, data });
   }
 
+  if (!entries.length) {
+    const err = new Error('Extension source files were not found in this deployment root.');
+    err.status = 404;
+    throw err;
+  }
+
   return {
     filename: `Pakflow-extension-v${version}.zip`,
     version,

@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "User management, cookie session, and Pakflow credit ledger server for the Pakflow extension.",
   "private": true,
+  "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
+    "build": "echo Pakflow server ready",
     "test": "node --test tests/server.test.js",
     "reset-admin": "node src/reset-admin.js",
     "build-extension": "node src/buildExtensionZip.js"
