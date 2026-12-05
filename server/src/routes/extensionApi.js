@@ -18,13 +18,13 @@ const {
 
 const CHARGE_ID_PATTERN = /^(?:flow|download4k):[a-f0-9]{64}$/i;
 
-function getTariffs(store) {
-  return normalizeTariffs(getSetting(store, 'tariffs', DEFAULT_TARIFFS));
+async function getTariffs(store) {
+  return normalizeTariffs(await getSetting(store, 'tariffs', DEFAULT_TARIFFS));
 }
 
-function getCreditsResponse(store, user) {
+async function getCreditsResponse(store, user) {
   const dto = buildUserDto(user);
-  const tariffs = getTariffs(store);
+  const tariffs = await getTariffs(store);
   return {
     success: true,
     balance: dto.balance,
@@ -36,7 +36,7 @@ function getCreditsResponse(store, user) {
   };
 }
 
-function getSlotCookiesForUser(store, user, slotKey) {
+async function getSlotCookiesForUser(store, user, slotKey) {
   const slotId = Number(slotKey);
   if (!Number.isInteger(slotId) || slotId <= 0) {
     throw new HttpError(400, 'Invalid session slot ID.');
@@ -45,7 +45,7 @@ function getSlotCookiesForUser(store, user, slotKey) {
     throw new HttpError(403, 'You do not have access to that session slot.');
   }
 
-  const slot = store.getActiveCookieSessionById(slotId);
+  const slot = await store.getActiveCookieSessionById(slotId);
   if (!slot) {
     throw new HttpError(404, 'Cookie session not found or currently inactive.');
   }
@@ -69,7 +69,7 @@ function getSlotCookiesForUser(store, user, slotKey) {
 
 async function handleExtensionApi({ req, res, pathname, url, db: store, config }) {
   if (req.method === 'GET' && pathname === '/api/channel') {
-    const channel = getSetting(store, 'channel', { enabled: false, title: '', link: '' });
+    const channel = await getSetting(store, 'channel', { enabled: false, title: '', link: '' });
     sendJson(res, 200, { success: true, channel });
     return true;
   }
@@ -84,16 +84,16 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
       throw new HttpError(400, 'Email and password are required.');
     }
 
-    const user = store.getUserByEmail(email);
+    const user = await store.getUserByEmail(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Invalid email or password.');
     }
 
     assertUserEligible(user);
     const ip = getClientIp(req);
-    registerUserDevice(store, user, deviceId, ip);
+    await registerUserDevice(store, user, deviceId, ip);
 
-    const { token, expiresAt } = createSession(store, {
+    const { token, expiresAt } = await createSession(store, {
       userId: user.id,
       kind: 'extension',
       deviceId,
@@ -112,8 +112,8 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'GET' && pathname === '/api/extension/session.php') {
-    const user = authenticateMember(store, req);
-    const { slots, activeSlot } = getAvailableSlotsForUser(store, user);
+    const user = await authenticateMember(store, req);
+    const { slots, activeSlot } = await getAvailableSlotsForUser(store, user);
     sendJson(res, 200, {
       success: true,
       user: buildUserDto(user),
@@ -124,7 +124,7 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'GET' && pathname === '/api/user/me') {
-    const user = authenticateMember(store, req);
+    const user = await authenticateMember(store, req);
     sendJson(res, 200, {
       success: true,
       user: buildUserDto(user)
@@ -133,8 +133,8 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'GET' && (pathname === '/api/user/cookie-sessions' || pathname === '/api/cookies')) {
-    const user = authenticateMember(store, req);
-    const { slots, activeSlot } = getAvailableSlotsForUser(store, user);
+    const user = await authenticateMember(store, req);
+    const { slots, activeSlot } = await getAvailableSlotsForUser(store, user);
     sendJson(res, 200, {
       success: true,
       activeSlot,
@@ -144,7 +144,7 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'POST' && pathname === '/api/extension/slot.php') {
-    const user = authenticateMember(store, req);
+    const user = await authenticateMember(store, req);
     const body = await readJson(req);
     const slotId = Number(body.slot);
     if (!Number.isInteger(slotId) || slotId <= 0) {
@@ -153,37 +153,37 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
     if (user.assigned_slot_id && Number(user.assigned_slot_id) !== slotId) {
       throw new HttpError(403, 'You cannot switch away from your assigned slot.');
     }
-    const exists = store.getActiveCookieSessionById(slotId);
+    const exists = await store.getActiveCookieSessionById(slotId);
     if (!exists) throw new HttpError(404, 'Selected session is not active.');
 
-    store.setUserActiveSlot(user.id, slotId);
+    await store.setUserActiveSlot(user.id, slotId);
     sendJson(res, 200, { success: true, activeSlot: String(slotId) });
     return true;
   }
 
   if (req.method === 'GET' && pathname === '/api/extension/cookies.php') {
-    const user = authenticateMember(store, req);
+    const user = await authenticateMember(store, req);
     const slotParam = url.searchParams.get('slot') || '';
-    sendJson(res, 200, getSlotCookiesForUser(store, user, slotParam));
+    sendJson(res, 200, await getSlotCookiesForUser(store, user, slotParam));
     return true;
   }
 
   const cookieByIdMatch = req.method === 'GET' && pathname.match(/^\/api\/cookies\/([^/]+)$/);
   if (cookieByIdMatch) {
-    const user = authenticateMember(store, req);
+    const user = await authenticateMember(store, req);
     const slotParam = decodeURIComponent(cookieByIdMatch[1]);
-    sendJson(res, 200, getSlotCookiesForUser(store, user, slotParam));
+    sendJson(res, 200, await getSlotCookiesForUser(store, user, slotParam));
     return true;
   }
 
   if (req.method === 'GET' && (pathname === '/api/extension/credits.php' || pathname === '/api/user/credits' || pathname === '/api/credits')) {
-    const user = authenticateMember(store, req);
-    sendJson(res, 200, getCreditsResponse(store, user));
+    const user = await authenticateMember(store, req);
+    sendJson(res, 200, await getCreditsResponse(store, user));
     return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/extension/charge.php') {
-    const authedUser = authenticateMember(store, req);
+    const authedUser = await authenticateMember(store, req);
     const body = await readJson(req);
     const chargeId = String(body.chargeId || '').trim();
     const isDownload4k = body.kind === 'download_4k';
@@ -199,7 +199,7 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
       throw new HttpError(400, 'Mismatched video generation charge ID.');
     }
 
-    const tariffs = getTariffs(store);
+    const tariffs = await getTariffs(store);
     let cost;
     if (isDownload4k) {
       cost = tariffs.downloadCosts.video4k;
@@ -209,7 +209,7 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
       throw new HttpError(400, 'Unknown display model.');
     }
 
-    const outcome = store.chargeCredits({
+    const outcome = await store.chargeCredits({
       userId: authedUser.id,
       chargeId,
       isDownload4k,
@@ -235,8 +235,8 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'GET' && pathname === '/api/extension/proxy.php') {
-    authenticateMember(store, req);
-    const proxy = getSetting(store, 'proxy', { enabled: false });
+    await authenticateMember(store, req);
+    const proxy = await getSetting(store, 'proxy', { enabled: false });
     if (!proxy?.enabled || !proxy.host || !proxy.port) {
       sendJson(res, 200, { success: true, enabled: false, message: 'No single-IP proxy configured.' });
       return true;
@@ -255,13 +255,13 @@ async function handleExtensionApi({ req, res, pathname, url, db: store, config }
   }
 
   if (req.method === 'POST' && pathname === '/api/extension/report.php') {
-    const user = authenticateMember(store, req);
+    const user = await authenticateMember(store, req);
     const body = await readJson(req);
     const slotKey = String(body.slot || '').slice(0, 64);
     const version = Number(body.version || 0);
     const reason = String(body.reason || 'Session expired').slice(0, 300);
 
-    const result = store.recordExpiryReport({
+    const result = await store.recordExpiryReport({
       userId: user.id,
       slotKey,
       version: Number.isFinite(version) ? version : 0,

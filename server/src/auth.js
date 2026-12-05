@@ -63,12 +63,12 @@ function buildUserDto(user) {
   };
 }
 
-function createSession(store, { userId, kind, deviceId = '', userAgent = '', ip = '', ttlDays = 30 }) {
+async function createSession(store, { userId, kind, deviceId = '', userAgent = '', ip = '', ttlDays = 30 }) {
   const prefix = kind === 'admin' ? 'mka_' : (kind === 'web' ? 'mkw_' : 'mkt_');
   const token = generateToken(prefix);
   const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
 
-  store.createSession({
+  await store.createSession({
     token,
     userId,
     kind,
@@ -91,22 +91,22 @@ function assertUserEligible(user) {
   }
 }
 
-function getSessionUser(store, token) {
+async function getSessionUser(store, token) {
   return store.getSessionUser(token);
 }
 
-function authenticateMember(store, req) {
+async function authenticateMember(store, req) {
   const token = extractExtensionToken(req);
   if (!token) throw new HttpError(401, 'Authentication required. Please sign in.');
-  const user = getSessionUser(store, token);
+  const user = await getSessionUser(store, token);
   assertUserEligible(user);
   return user;
 }
 
-function authenticateAdmin(store, req) {
+async function authenticateAdmin(store, req) {
   const token = extractAdminToken(req);
   if (!token) throw new HttpError(401, 'Admin authentication required.');
-  const user = getSessionUser(store, token);
+  const user = await getSessionUser(store, token);
   if (!user || user.role !== 'admin' || user.session_kind !== 'admin') {
     throw new HttpError(401, 'Invalid or expired admin session.');
   }
@@ -116,12 +116,12 @@ function authenticateAdmin(store, req) {
   return user;
 }
 
-function registerUserDevice(store, user, deviceId, ip = '') {
+async function registerUserDevice(store, user, deviceId, ip = '') {
   return store.registerUserDevice(user, deviceId, ip);
 }
 
-function getAvailableSlotsForUser(store, user) {
-  const rows = store.listActiveCookieSlots(user.assigned_slot_id || null);
+async function getAvailableSlotsForUser(store, user) {
+  const rows = await store.listActiveCookieSlots(user.assigned_slot_id || null);
   const slots = rows.map(r => ({
     key: String(r.id),
     id: r.id,

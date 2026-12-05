@@ -36,11 +36,19 @@ node src/reset-admin.js pakflow@gmail.com NewStrongPass123!
 
 ## Hosting on `flowbyrizi.site` (Hostinger / VPS)
 
-### Hostinger Node.js Web App (hPanel)
+### Hostinger Node.js Web App + Persistent MySQL Database
 - **Framework preset:** Other / Express (`node`)
-- **Root directory:** `/` *(recommended so Admin "Download Extension ZIP" works)* or `server` *(server API, Admin Panel & Member Portal)*
+- **Root directory:** `server`
+- **Package manager:** `npm`
 - **Start command:** `npm start`
-- **Node.js version:** `20.x` or `22.x` (automatically uses `node:sqlite` on Node 22.13+/24+ or built-in atomic JSON store on Node 18/20/22.x with zero native C++ dependencies)
+- **Node.js version:** `20.x` or `22.x`
+- **Environment variables (Persistent MySQL so redeploys never wipe your users/cookies):**
+  - `MYSQL_HOST` = your Hostinger MySQL host (e.g. `localhost` or `srvXXXX.hstgr.io`)
+  - `MYSQL_PORT` = `3306`
+  - `MYSQL_DATABASE` = your Hostinger MySQL database name
+  - `MYSQL_USER` = your Hostinger MySQL username
+  - `MYSQL_PASSWORD` = your Hostinger MySQL password
+  *(Alternatively you can set a single `MYSQL_URL=mysql://user:pass@host:3306/dbname`. When MySQL variables are set, Pakflow automatically uses MySQL (`driver: "mysql"`) and creates all tables on startup; otherwise it falls back to local SQLite/JSON.)*
 
 ### VPS Reverse Proxy
 Point DNS (`flowbyrizi.site`) to your server running `node server.js` (port `4000` by default or `PORT` env), and forward HTTPS traffic (`443`) to `http://127.0.0.1:4000` with `X-Forwarded-Proto` and `X-Forwarded-Host` headers (Nginx / Caddy / Cloudflare Tunnel).

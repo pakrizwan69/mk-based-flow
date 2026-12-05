@@ -7,11 +7,14 @@
   "scripts": {
     "start": "node src/server.js",
     "build": "echo Pakflow server ready",
-    "test": "node --test tests/server.test.js tests/observer.test.js",
+    "test": "node --test tests/server.test.js tests/observer.test.js tests/mysql.test.js",
     "reset-admin": "node src/reset-admin.js",
     "build-extension": "node src/buildExtensionZip.js"
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.1"
   }
 }

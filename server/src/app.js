@@ -27,8 +27,17 @@ function createApp(configOverrides = {}) {
       const pathname = url.pathname;
 
       if (req.method === 'GET' && pathname === '/health') {
-        sendJson(res, 200, { ok: true, service: 'pakflow-server', driver: db.driver, timestamp: new Date().toISOString() });
+        try {
+          if (typeof db.ready === 'function') await db.ready();
+          sendJson(res, 200, { ok: true, service: 'pakflow-server', driver: db.driver, timestamp: new Date().toISOString() });
+        } catch (dbErr) {
+          sendJson(res, 503, { ok: false, service: 'pakflow-server', driver: db.driver, error: dbErr.message, timestamp: new Date().toISOString() });
+        }
         return;
+      }
+
+      if (typeof db.ready === 'function') {
+        await db.ready();
       }
 
       if (await handleExtensionApi({ req, res, pathname, url, db, config })) return;
@@ -105,8 +114,8 @@ function startServer(configOverrides = {}) {
   else server.listen(config.port, onListen);
 
   const shutdown = () => {
-    server.close(() => {
-      try { db.close(); } catch { /* noop */ }
+    server.close(async () => {
+      try { await db.close(); } catch { /* noop */ }
       process.exit(0);
     });
   };

@@ -259,13 +259,13 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
     const password = String(body.password || '');
     if (!email || !password) throw new HttpError(400, 'Email and password are required.');
 
-    const user = db.getUserByEmail(email);
+    const user = await db.getUserByEmail(email);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Invalid email or password.');
     }
     assertUserEligible(user);
 
-    const { token } = createSession(db, {
+    const { token } = await createSession(db, {
       userId: user.id,
       kind: 'web',
       userAgent: req.headers['user-agent'] || '',
@@ -283,7 +283,7 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
   if (req.method === 'POST' && pathname === '/portal/api/logout') {
     const cookies = parseCookiesHeader(req.headers.cookie);
     if (cookies.PHPSESSID) {
-      db.deleteSession(cookies.PHPSESSID);
+      await db.deleteSession(cookies.PHPSESSID);
     }
     sendJson(res, 200, { success: true }, { 'Set-Cookie': 'PHPSESSID=; Path=/; HttpOnly; Max-Age=0' });
     return true;
@@ -293,7 +293,7 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
     const cookies = parseCookiesHeader(req.headers.cookie);
     let user = null;
     if (cookies.PHPSESSID) {
-      const candidate = getSessionUser(db, cookies.PHPSESSID);
+      const candidate = await getSessionUser(db, cookies.PHPSESSID);
       if (candidate) {
         try {
           assertUserEligible(candidate);
@@ -304,9 +304,9 @@ async function handlePortalRoutes({ req, res, pathname, db, config }) {
       }
     }
 
-    const tariffs = normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS));
-    const channel = getSetting(db, 'channel', { enabled: false });
-    const ledger = user ? db.listUserLedger(user.id, 20) : [];
+    const tariffs = normalizeTariffs(await getSetting(db, 'tariffs', DEFAULT_TARIFFS));
+    const channel = await getSetting(db, 'channel', { enabled: false });
+    const ledger = user ? await db.listUserLedger(user.id, 20) : [];
 
     sendHtml(res, 200, renderPortalPage({ req, user, tariffs, channel, ledger }));
     return true;

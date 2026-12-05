@@ -70,7 +70,7 @@ async function startTestServer(dbDriver = 'auto') {
     config,
     async close() {
       await new Promise(resolve => server.close(resolve));
-      db.close();
+      await db.close();
     }
   };
 }

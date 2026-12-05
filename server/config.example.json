@@ -4,5 +4,14 @@
   "publicUrl": "https://flowbyrizi.site",
   "tokenTtlDays": 30,
   "adminEmail": "pakflow@gmail.com",
-  "adminPassword": "admin@123"
+  "adminPassword": "admin@123",
+  "dbDriver": "auto",
+  "mysql": {
+    "host": "localhost",
+    "port": 3306,
+    "user": "pakflow_user",
+    "password": "CHANGE_ME",
+    "database": "pakflow_db",
+    "ssl": false
+  }
 }
