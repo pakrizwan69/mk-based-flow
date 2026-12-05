@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { hashPassword, DEFAULT_TARIFFS } = require('./security');
 const { createSqliteStore } = require('./store/sqliteStore');
@@ -13,6 +15,27 @@ function tryLoadNodeSqlite() {
     }
   } catch {
     // node:sqlite is unavailable on Node < 22.13 (or without --experimental-sqlite)
+  }
+  return null;
+}
+
+function resolveWritableDataDir(preferredDir) {
+  const candidates = [
+    preferredDir,
+    process.env.HOME ? path.join(process.env.HOME, 'pakflow-data') : null,
+    path.join(os.tmpdir(), 'pakflow-data')
+  ].filter(Boolean);
+
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const probe = path.join(dir, `.write-probe-${process.pid}`);
+      fs.writeFileSync(probe, 'ok');
+      fs.unlinkSync(probe);
+      return dir;
+    } catch {
+      // try next candidate
+    }
   }
   return null;
 }
@@ -39,16 +62,42 @@ function initDatabase(config) {
     }
   };
 
-  let store;
+  const isMemory = config.dbPath === ':memory:';
+  const writableDir = isMemory ? null : resolveWritableDataDir(config.dataDir);
+  if (!isMemory && writableDir && writableDir !== config.dataDir) {
+    console.warn(`[db] Data dir ${config.dataDir} is not writable; using ${writableDir}`);
+  }
+
+  let effectiveDbPath = config.dbPath;
+  let effectiveJsonPath = config.jsonDbPath;
+  if (!isMemory) {
+    if (!writableDir) {
+      console.warn('[db] No writable directory found; falling back to in-memory store.');
+      effectiveDbPath = ':memory:';
+      effectiveJsonPath = ':memory:';
+    } else if (writableDir !== config.dataDir) {
+      effectiveDbPath = path.join(writableDir, path.basename(config.dbPath));
+      effectiveJsonPath = path.join(writableDir, path.basename(config.jsonDbPath));
+    }
+  }
+
+  let store = null;
   const DatabaseSync = config.dbDriver === 'json' ? null : tryLoadNodeSqlite();
 
   if (DatabaseSync) {
-    store = createSqliteStore({ DatabaseSync, dbPath: config.dbPath });
-  } else {
-    const jsonPath = config.dbPath === ':memory:'
+    try {
+      store = createSqliteStore({ DatabaseSync, dbPath: effectiveDbPath });
+    } catch (err) {
+      console.warn(`[db] SQLite init failed (${err.message}); falling back to JSON store.`);
+      store = null;
+    }
+  }
+
+  if (!store) {
+    const jsonPath = effectiveDbPath === ':memory:'
       ? ':memory:'
-      : (config.jsonDbPath || path.join(config.dataDir, 'flowbymk.json'));
-    if (config.dbDriver !== 'json') {
+      : (effectiveJsonPath || path.join(writableDir || config.dataDir, 'flowbymk.json'));
+    if (config.dbDriver !== 'json' && !DatabaseSync) {
       console.log(`[db] node:sqlite unavailable on Node ${process.version}; using JSON store at ${jsonPath}`);
     }
     store = createJsonStore({ jsonPath });

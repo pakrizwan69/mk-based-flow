@@ -1,6 +1,15 @@
 'use strict';
 
 // Root entrypoint for Hostinger / cloud Node.js deployments.
+process.on('uncaughtException', err => {
+  console.error('[pakflow] Uncaught Exception:', err && err.stack ? err.stack : err);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', reason => {
+  console.error('[pakflow] Unhandled Rejection:', reason);
+});
+
 const { createApp } = require('./server/src/server');
 
 const { server, db, config } = createApp();

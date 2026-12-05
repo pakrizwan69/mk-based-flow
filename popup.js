@@ -248,7 +248,7 @@
   Promise.all([chrome.storage.local.get('flowState'), chrome.storage.session.get('creditsCache')]).then(([local, session]) => {
     if (local.flowState && stateRevision === 1) render(local.flowState);
     if (session.creditsCache?.data && !liveCredits) renderCredits(session.creditsCache.data);
-  }).catch(() => {});
+  }).catch(() => { });
 
   const initial = 1;
   send({ type: 'GET_STATE' }).then(result => { if (stateRevision <= initial + 1) render(result?.state || {}); });

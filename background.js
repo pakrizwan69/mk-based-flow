@@ -78,7 +78,7 @@ async function captureFlowTabs() {
 
 async function handleFlowNavigation(details) {
   if (details.frameId !== 0) return;
-  if (isGoogleSignIn(details.url)) reportExpiredSession(details.tabId).catch(() => {});
+  if (isGoogleSignIn(details.url)) reportExpiredSession(details.tabId).catch(() => { });
   await rememberFlowUrl(details);
   const key = reloadKey(details.tabId);
   const saved = await chrome.storage.session.get(key);
@@ -87,7 +87,7 @@ async function handleFlowNavigation(details) {
   if (saved[key] && details.url !== 'about:blank') {
     await chrome.storage.session.remove(key);
     if (saved[key].until > Date.now() && isFlowUrl(details.url) &&
-        saved[key].url.split('#')[0] === details.url.split('#')[0]) {
+      saved[key].url.split('#')[0] === details.url.split('#')[0]) {
       await chrome.storage.session.remove(restoreKey(details.tabId));
       return;
     }
@@ -143,7 +143,7 @@ async function expiryResyncTick() {
 
 function queueCreditChange(operation) {
   const task = creditQueue.then(operation);
-  creditQueue = task.catch(() => {});
+  creditQueue = task.catch(() => { });
   return task;
 }
 
@@ -223,8 +223,10 @@ async function creditSnapshot() {
 
   const model = FlowCreditsCore.modelById(saved.displayModel).id;
   if (saved.displayModel && saved.displayModel !== model) await chrome.storage.local.set({ displayModel: model });
-  return { ...credits, connected: true, selectedModel: model,
-    config: { modelCosts: credits.modelCosts, downloadCosts: credits.downloadCosts } };
+  return {
+    ...credits, connected: true, selectedModel: model,
+    config: { modelCosts: credits.modelCosts, downloadCosts: credits.downloadCosts }
+  };
 }
 
 // Credits change only when a video is charged, so a short cache makes the popup
@@ -294,8 +296,10 @@ async function registerGeneration(message, sender) {
     const base = permittedPortal(saved.portalBase || DEFAULT_PORTAL);
     if (!base) throw new Error('Portal address is invalid.');
     const { fingerprint } = await generationSession(base);
-    jobs[key] = { model: message.model, base, fingerprint, at: Date.now(), tabId: sender.tab.id,
-      page: new URL(sender.url).origin + new URL(sender.url).pathname, outputs: {} };
+    jobs[key] = {
+      model: message.model, base, fingerprint, at: Date.now(), tabId: sender.tab.id,
+      page: new URL(sender.url).origin + new URL(sender.url).pathname, outputs: {}
+    };
     await saveGenerations();
     return { success: true };
   });
@@ -368,8 +372,10 @@ async function chargeTrackedOutput(job, operationId, output) {
   delete output.error;
   if (Object.values(job.outputs).every(item => item.charged || item.failed)) job.operationId = operationId;
   await saveGenerations();
-  const result = { ...credits, connected: true, selectedModel: FlowCreditsCore.modelById(saved.displayModel).id,
-    config: { modelCosts: credits.modelCosts, downloadCosts: credits.downloadCosts } };
+  const result = {
+    ...credits, connected: true, selectedModel: FlowCreditsCore.modelById(saved.displayModel).id,
+    config: { modelCosts: credits.modelCosts, downloadCosts: credits.downloadCosts }
+  };
   await chrome.storage.local.set({ flowMKCreditUpdate: { at: Date.now(), credits: result } });
   await chrome.storage.session.set({ creditsCache: { at: Date.now(), data: result } });
   return result;
@@ -420,11 +426,15 @@ async function restoreGenerations(sender) {
     const base = permittedPortal(saved.portalBase || DEFAULT_PORTAL);
     const { fingerprint } = await generationSession(base);
     const page = new URL(sender.url).origin + new URL(sender.url).pathname;
-    return { success: true, jobs: Object.entries(jobs).filter(([, job]) => !job.kind &&
-      job.tabId === sender.tab.id && job.page === page && job.base === base && job.fingerprint === fingerprint)
-      .map(([key, job]) => ({ requestId: key.slice(key.indexOf(':') + 1), model: job.model,
-        outputs: Object.entries(job.outputs || {}).filter(([, output]) => !output.charged && !output.failed)
-          .map(([operationId, output]) => ({ operationId, aliases: output.aliases, confirmed: Boolean(output.confirmed) })) })) };
+    return {
+      success: true, jobs: Object.entries(jobs).filter(([, job]) => !job.kind &&
+        job.tabId === sender.tab.id && job.page === page && job.base === base && job.fingerprint === fingerprint)
+        .map(([key, job]) => ({
+          requestId: key.slice(key.indexOf(':') + 1), model: job.model,
+          outputs: Object.entries(job.outputs || {}).filter(([, output]) => !output.charged && !output.failed)
+            .map(([operationId, output]) => ({ operationId, aliases: output.aliases, confirmed: Boolean(output.confirmed) }))
+        }))
+    };
   });
 }
 
@@ -438,8 +448,10 @@ async function start4KDownload(message, sender) {
       const base = permittedPortal(saved.portalBase || DEFAULT_PORTAL);
       if (!base) throw new Error('Portal address is invalid.');
       const { fingerprint } = await generationSession(base);
-      job = jobs[key] = { kind: 'download_4k', base, fingerprint, at: Date.now(), tabId: sender.tab.id,
-        outputs: { [message.requestId]: { aliases: [], confirmed: true } } };
+      job = jobs[key] = {
+        kind: 'download_4k', base, fingerprint, at: Date.now(), tabId: sender.tab.id,
+        outputs: { [message.requestId]: { aliases: [], confirmed: true } }
+      };
       await saveGenerations();
     }
     // The native download proceeds only after a confirmed ledger result. If
@@ -523,14 +535,18 @@ async function cookieReadbackIssues(tracked) {
     let candidates;
     try {
       candidates = item.expected
-        ? await chrome.cookies.getAll({ domain: item.expected.domain, name: item.name, path: item.expected.path,
-          ...(item.partitionKey ? { partitionKey: item.partitionKey } : {}) })
-        : [await chrome.cookies.get({ url: item.url, name: item.name,
-          ...(item.partitionKey ? { partitionKey: item.partitionKey } : {}) })];
+        ? await chrome.cookies.getAll({
+          domain: item.expected.domain, name: item.name, path: item.expected.path,
+          ...(item.partitionKey ? { partitionKey: item.partitionKey } : {})
+        })
+        : [await chrome.cookies.get({
+          url: item.url, name: item.name,
+          ...(item.partitionKey ? { partitionKey: item.partitionKey } : {})
+        })];
       let healthy = false;
       for (const actual of candidates) {
         if (actual && (!item.expected || CookieCore.verifyCookie(actual, item.expected).length === 0) &&
-            await hashValue(actual.value) === item.valueHash) { healthy = true; break; }
+          await hashValue(actual.value) === item.valueHash) { healthy = true; break; }
       }
       if (healthy) continue;
       const scope = candidates.find(actual => actual && item.expected &&
@@ -549,7 +565,7 @@ async function trackedCookiesHealthy(tracked) {
 
 function cookieIdentity(cookie) {
   return JSON.stringify([cookie.name, cookie.domain.replace(/^\./, ''), cookie.hostOnly, cookie.path,
-    cookie.partitionKey?.topLevelSite || '', cookie.partitionKey?.hasCrossSiteAncestor || false]);
+  cookie.partitionKey?.topLevelSite || '', cookie.partitionKey?.hasCrossSiteAncestor || false]);
 }
 
 async function snapshotGoogleCookies(tracked) {
@@ -562,8 +578,10 @@ async function snapshotGoogleCookies(tracked) {
   }
   for (const item of tracked || []) {
     if (!item.partitionKey || !item.expected) continue;
-    const matches = await chrome.cookies.getAll({ domain: item.expected.domain, name: item.name,
-      path: item.expected.path, partitionKey: item.partitionKey });
+    const matches = await chrome.cookies.getAll({
+      domain: item.expected.domain, name: item.name,
+      path: item.expected.path, partitionKey: item.partitionKey
+    });
     for (const cookie of matches) found.set(cookieIdentity(cookie), cookie);
   }
   return [...found.values()];
@@ -573,17 +591,21 @@ async function restoreCookieSnapshot(snapshot) {
   let failed = 0;
   for (const cookie of snapshot) {
     try {
-      const existing = await chrome.cookies.getAll({ domain: cookie.domain.replace(/^\./, ''),
+      const existing = await chrome.cookies.getAll({
+        domain: cookie.domain.replace(/^\./, ''),
         name: cookie.name, path: cookie.path,
-        ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {}) });
+        ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {})
+      });
       // Do not replace a cookie written by another extension in the meantime.
       if (existing.some(other => cookieIdentity(other) === cookieIdentity(cookie))) continue;
-      const details = { url: `https://${cookie.domain.replace(/^\./, '')}${cookie.path}`,
+      const details = {
+        url: `https://${cookie.domain.replace(/^\./, '')}${cookie.path}`,
         name: cookie.name, value: cookie.value, path: cookie.path,
         secure: cookie.secure, httpOnly: cookie.httpOnly, sameSite: cookie.sameSite,
         ...(!cookie.hostOnly ? { domain: cookie.domain } : {}),
         ...(!cookie.session && Number.isFinite(cookie.expirationDate) ? { expirationDate: cookie.expirationDate } : {}),
-        ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {}) };
+        ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {})
+      };
       if (!await chrome.cookies.set(details)) failed++;
     } catch (_) { failed++; }
   }
@@ -775,9 +797,11 @@ async function declarativeSync({ base, sid, saved, slot, current, sharedState, f
       reloadFailures = await reloadFlowTabs(capturedTabs.map(flowAppTarget));
       if (openFlow && capturedTabs.length === 0) await chrome.tabs.create({ url: FLOW_HOME });
     }
-    const state = await updateState({ ...sharedState, status: 'connected',
+    const state = await updateState({
+      ...sharedState, status: 'connected',
       message: 'You’re all set. Flow is ready to create.' +
-        (reloadFailures ? ' Please reload your Flow tab once.' : '') });
+        (reloadFailures ? ' Please reload your Flow tab once.' : '')
+    });
     return { success: true, state };
   } catch (error) {
     await clearDeclarativeSession();
@@ -792,26 +816,34 @@ async function clearTrackedCookies(tracked) {
   let failed = 0;
   for (const item of tracked || []) {
     try {
-      const key = { url: item.url, name: item.name,
-        ...(item.partitionKey ? { partitionKey: item.partitionKey } : {}) };
-      const query = item.expected ? { domain: item.expected.domain, name: item.name, path: item.expected.path,
-        ...(item.partitionKey ? { partitionKey: item.partitionKey } : {}) } : null;
+      const key = {
+        url: item.url, name: item.name,
+        ...(item.partitionKey ? { partitionKey: item.partitionKey } : {})
+      };
+      const query = item.expected ? {
+        domain: item.expected.domain, name: item.name, path: item.expected.path,
+        ...(item.partitionKey ? { partitionKey: item.partitionKey } : {})
+      } : null;
       const candidates = query ? await chrome.cookies.getAll(query) : [await chrome.cookies.get(key)];
       for (const actual of candidates) {
         if (!actual || (item.expected && CookieCore.verifyCookie(actual, item.expected).length) ||
-            await hashValue(actual.value) !== item.valueHash) continue;
+          await hashValue(actual.value) !== item.valueHash) continue;
         // remove(url, name) can delete same-name siblings as well. Expire the
         // exact domain/path/partition that we own, preserving personal cookies.
-        await chrome.cookies.set({ url: `https://${actual.domain.replace(/^\./, '')}${actual.path}`,
+        await chrome.cookies.set({
+          url: `https://${actual.domain.replace(/^\./, '')}${actual.path}`,
           name: actual.name, value: actual.value, path: actual.path,
           secure: actual.secure, httpOnly: actual.httpOnly, sameSite: actual.sameSite,
           expirationDate: 1,
           ...(!actual.hostOnly ? { domain: actual.domain } : {}),
           ...(actual.partitionKey ? { partitionKey: actual.partitionKey } : {}),
-          ...(actual.storeId ? { storeId: actual.storeId } : {}) });
-        const remaining = await chrome.cookies.getAll({ domain: actual.domain.replace(/^\./, ''),
+          ...(actual.storeId ? { storeId: actual.storeId } : {})
+        });
+        const remaining = await chrome.cookies.getAll({
+          domain: actual.domain.replace(/^\./, ''),
           name: actual.name, path: actual.path,
-          ...(actual.partitionKey ? { partitionKey: actual.partitionKey } : {}) });
+          ...(actual.partitionKey ? { partitionKey: actual.partitionKey } : {})
+        });
         if (remaining.some(cookie => cookieIdentity(cookie) === cookieIdentity(actual))) failed++;
       }
     } catch (_) { failed++; }
@@ -825,8 +857,10 @@ async function clearFailedInjection(prepared) {
   // Cookie name collisions can make selective remove() address a sibling
   // instead. A failed clean replacement must leave no partial session behind.
   await clearDeclarativeSession();
-  await chrome.browsingData.removeCookies({ since: 0,
-    origins: [...new Set(prepared.map(item => new URL(item.details.url).origin))] });
+  await chrome.browsingData.removeCookies({
+    since: 0,
+    origins: [...new Set(prepared.map(item => new URL(item.details.url).origin))]
+  });
   await chrome.storage.local.remove(['trackedCookies', 'injectedSlot', 'injectedVersion']);
 }
 
@@ -942,7 +976,7 @@ async function doSync(force = false, selectedSlot = '', capturedTabs = [], openF
       let sessRes = null;
       for (const ep of ['/api/user/cookie-sessions', '/api/cookies']) {
         try { sessRes = await portalRequest(base, sid, ep); if (sessRes?.sessions || sessRes?.files) break; }
-        catch (_) {}
+        catch (_) { }
       }
       const rawSessions = sessRes?.sessions || sessRes?.files || [];
       const slots = rawSessions.map((s, idx) => ({
@@ -1022,7 +1056,7 @@ async function doSync(force = false, selectedSlot = '', capturedTabs = [], openF
   }
 
   if (!force && saved.injectedSlot === slot && saved.injectedVersion === current.version &&
-      await trackedCookiesHealthy(saved.trackedCookies)) {
+    await trackedCookiesHealthy(saved.trackedCookies)) {
     const state = await updateState({ ...sharedState, status: 'connected', message: `${current.name} is ready in Google Flow.` });
     return { success: true, state, skipped: true };
   }
@@ -1053,48 +1087,54 @@ async function doSync(force = false, selectedSlot = '', capturedTabs = [], openF
   let replacementVerified = false;
   let replacementAttempted = false;
   try {
-  await updateState({ status: 'injecting', message: 'Clearing old cookies and site data before applying the latest session…' });
-  await clearSessionSiteData(prepared, saved.trackedCookies, capturedTabs);
-  replacementAttempted = true;
-  const tracked = [];
-  let failures = 0;
-  const failureDetails = [];
-  for (const { details, expected } of prepared) {
-    try {
-      const actual = await chrome.cookies.set(details);
-      const item = { url: details.url, name: details.name, valueHash: await hashValue(details.value),
-        ...(details.partitionKey ? { partitionKey: details.partitionKey } : {}) };
-      if (!actual) {
-        failures++;
-        failureDetails.push(`${details.name}: Chrome returned no cookie after writing it`);
-        continue;
-      }
-      // Chrome's set response can describe an older same-name cookie at this
-      // URL. Verify the retained value and flags by exact scope after the batch.
-      tracked.push({ ...item, expected });
-    } catch (error) { failures++; failureDetails.push(`${details.name}: ${error.message}`); }
-  }
-  if (failures) {
-    const state = await updateState({ ...sharedState, status: 'error', message: `${failures} cookies failed. ${failureDetails[0]}. Partial injection was cleared; check the session and re-inject.` });
-    return { success: false, error: state.message, state };
-  }
-  // A successful set response alone is not enough: another extension or a live
-  // document may have overwritten a cookie during this batch.
-  const readbackIssues = await cookieReadbackIssues(tracked);
-  if (readbackIssues.length) {
-    const state = await updateState({ ...sharedState, status: 'error',
-      message: `Chrome did not retain the new session cookies. ${readbackIssues[0]}. The previous session will be restored.` });
-    return { success: false, error: state.message, state };
-  }
-  await chrome.storage.local.set({ trackedCookies: tracked });
-  await chrome.storage.local.set({ injectedSlot: slot, injectedVersion: payload.version ?? current.version });
-  replacementVerified = true;
-  const reloadFailures = await reloadFlowTabs(capturedTabs.map(flowAppTarget));
-  if (openFlow && capturedTabs.length === 0) await chrome.tabs.create({ url: FLOW_HOME });
-  const state = await updateState({ ...sharedState, status: 'connected', message: `${tracked.length} cookies applied from ${current.name}.` +
-    (ignoredCookies ? ` Ignored ${ignoredCookies} expired or duplicate entries.` : '') +
-    (reloadFailures ? ' Some tabs could not reload; refresh Flow manually.' : '') });
-  return { success: true, state };
+    await updateState({ status: 'injecting', message: 'Clearing old cookies and site data before applying the latest session…' });
+    await clearSessionSiteData(prepared, saved.trackedCookies, capturedTabs);
+    replacementAttempted = true;
+    const tracked = [];
+    let failures = 0;
+    const failureDetails = [];
+    for (const { details, expected } of prepared) {
+      try {
+        const actual = await chrome.cookies.set(details);
+        const item = {
+          url: details.url, name: details.name, valueHash: await hashValue(details.value),
+          ...(details.partitionKey ? { partitionKey: details.partitionKey } : {})
+        };
+        if (!actual) {
+          failures++;
+          failureDetails.push(`${details.name}: Chrome returned no cookie after writing it`);
+          continue;
+        }
+        // Chrome's set response can describe an older same-name cookie at this
+        // URL. Verify the retained value and flags by exact scope after the batch.
+        tracked.push({ ...item, expected });
+      } catch (error) { failures++; failureDetails.push(`${details.name}: ${error.message}`); }
+    }
+    if (failures) {
+      const state = await updateState({ ...sharedState, status: 'error', message: `${failures} cookies failed. ${failureDetails[0]}. Partial injection was cleared; check the session and re-inject.` });
+      return { success: false, error: state.message, state };
+    }
+    // A successful set response alone is not enough: another extension or a live
+    // document may have overwritten a cookie during this batch.
+    const readbackIssues = await cookieReadbackIssues(tracked);
+    if (readbackIssues.length) {
+      const state = await updateState({
+        ...sharedState, status: 'error',
+        message: `Chrome did not retain the new session cookies. ${readbackIssues[0]}. The previous session will be restored.`
+      });
+      return { success: false, error: state.message, state };
+    }
+    await chrome.storage.local.set({ trackedCookies: tracked });
+    await chrome.storage.local.set({ injectedSlot: slot, injectedVersion: payload.version ?? current.version });
+    replacementVerified = true;
+    const reloadFailures = await reloadFlowTabs(capturedTabs.map(flowAppTarget));
+    if (openFlow && capturedTabs.length === 0) await chrome.tabs.create({ url: FLOW_HOME });
+    const state = await updateState({
+      ...sharedState, status: 'connected', message: `${tracked.length} cookies applied from ${current.name}.` +
+        (ignoredCookies ? ` Ignored ${ignoredCookies} expired or duplicate entries.` : '') +
+        (reloadFailures ? ' Some tabs could not reload; refresh Flow manually.' : '')
+    });
+    return { success: true, state };
   } finally {
     if (!replacementVerified) {
       let cleanupError;
@@ -1139,7 +1179,7 @@ function sync(force = false, slot = '', openFlow = false) {
     }
     return result;
   });
-  syncQueue = task.catch(() => {});
+  syncQueue = task.catch(() => { });
   return task;
 }
 
@@ -1156,45 +1196,45 @@ async function discoverOpenPortalTabs() {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
-  chrome.storage.local.remove(['portalBase', 'veo31ultra_backend_url']).catch(() => {}).finally(() => {
-    discoverOpenPortalTabs().then(() => sync()).catch(() => {});
+  chrome.storage.local.remove(['portalBase', 'veo31ultra_backend_url']).catch(() => { }).finally(() => {
+    discoverOpenPortalTabs().then(() => sync()).catch(() => { });
   });
 });
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
-  sync().catch(() => {});
+  sync().catch(() => { });
 });
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === BILLING_ALARM) { queueCreditChange(retryConfirmedCharges).catch(() => {}); return; }
-  if (alarm.name === EXPIRY_ALARM) { expiryResyncTick().catch(() => {}); return; }
-  if (alarm.name === SYNC_ALARM) sync().catch(() => {});
+  if (alarm.name === BILLING_ALARM) { queueCreditChange(retryConfirmedCharges).catch(() => { }); return; }
+  if (alarm.name === EXPIRY_ALARM) { expiryResyncTick().catch(() => { }); return; }
+  if (alarm.name === SYNC_ALARM) sync().catch(() => { });
 });
 chrome.cookies.onChanged.addListener(change => {
   if (change.cookie.name !== 'PHPSESSID') return;
   const domain = change.cookie.domain.replace(/^\./, '').toLowerCase();
   chrome.storage.local.get('portalBase').then(saved => {
     let portalHost = '';
-    try { portalHost = new URL(saved.portalBase || DEFAULT_PORTAL).hostname.toLowerCase(); } catch (_) {}
+    try { portalHost = new URL(saved.portalBase || DEFAULT_PORTAL).hostname.toLowerCase(); } catch (_) { }
     if (domain === portalHost || (portalHost && domain.endsWith('.' + portalHost)) ||
-        domain === 'flowbyrizi.site' || domain.endsWith('.flowbyrizi.site') ||
-        domain === 'localhost' || domain === '127.0.0.1') {
-      sync().catch(() => {});
+      domain === 'flowbyrizi.site' || domain.endsWith('.flowbyrizi.site') ||
+      domain === 'localhost' || domain === '127.0.0.1') {
+      sync().catch(() => { });
     }
-  }).catch(() => {});
+  }).catch(() => { });
 });
 chrome.webNavigation?.onCommitted.addListener(details => {
-  handleFlowNavigation(details).catch(error => updateState({ status: 'error', message: error.message }).catch(() => {}));
+  handleFlowNavigation(details).catch(error => updateState({ status: 'error', message: error.message }).catch(() => { }));
 });
 chrome.webNavigation?.onBeforeNavigate?.addListener(details => {
-  rememberFlowUrl(details).catch(() => {});
+  rememberFlowUrl(details).catch(() => { });
 });
 chrome.webNavigation?.onHistoryStateUpdated?.addListener(details => {
-  rememberFlowUrl(details).catch(() => {});
+  rememberFlowUrl(details).catch(() => { });
 });
 chrome.tabs?.onRemoved?.addListener(tabId => {
-  chrome.storage.session.remove(reloadKey(tabId)).catch(() => {});
-  chrome.storage.session.remove(projectKey(tabId)).catch(() => {});
-  chrome.storage.session.remove(restoreKey(tabId)).catch(() => {});
+  chrome.storage.session.remove(reloadKey(tabId)).catch(() => { });
+  chrome.storage.session.remove(projectKey(tabId)).catch(() => { });
+  chrome.storage.session.remove(restoreKey(tabId)).catch(() => { });
 });
 // Commands that change or reveal the member's state: only our popup or our
 // content scripts running on Google Flow may send them.
@@ -1265,7 +1305,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (chrome.storage?.session) {
           await chrome.storage.session.remove('creditsCache');
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const syncResult = await sync(true);
       return { success: true, user, token, syncResult };
@@ -1274,8 +1314,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const saved = await chrome.storage.local.get('portalBase');
       const base = permittedPortal(saved.portalBase || DEFAULT_PORTAL);
       if (base) {
-        try { await chrome.cookies.remove({ url: base + '/', name: 'PHPSESSID' }); } catch (_) {}
-        try { await fetch(`${base}/portal/api/logout`, { method: 'POST', cache: 'no-store' }); } catch (_) {}
+        try { await chrome.cookies.remove({ url: base + '/', name: 'PHPSESSID' }); } catch (_) { }
+        try { await fetch(`${base}/portal/api/logout`, { method: 'POST', cache: 'no-store' }); } catch (_) { }
       }
       await chrome.storage.local.remove([
         'userToken', 'userEmail', 'userName', 'daysLeft', 'expiresAt', 'isLoggedIn',
@@ -1285,7 +1325,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (chrome.storage?.session) {
           await chrome.storage.session.remove('creditsCache');
         }
-      } catch (_) {}
+      } catch (_) { }
       await clearDeclarativeSession();
       const state = await updateState({
         status: 'disconnected',
@@ -1307,7 +1347,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           'userToken', 'userEmail', 'userName', 'daysLeft', 'expiresAt', 'isLoggedIn',
           'trackedCookies', 'injectedSlot', 'injectedVersion', 'userPlan', 'userCredits', 'isUnlimited'
         ]);
-        try { if (chrome.storage?.session) await chrome.storage.session.remove('creditsCache'); } catch (_) {}
+        try { if (chrome.storage?.session) await chrome.storage.session.remove('creditsCache'); } catch (_) { }
         await clearDeclarativeSession();
       }
       await chrome.storage.local.set({ portalBase: base, veo31ultra_backend_url: base });
@@ -1333,14 +1373,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'GET_STATE') {
       if (!syncing && !reinjectSync && !refreshSync) {
         const restored = await restoreParkedFlowTabs(await captureFlowTabs());
-        if (restored) return { success: true, state: await updateState({ status: 'error',
-          message: 'Please open Flow again and tap Refresh.' }) };
+        if (restored) return {
+          success: true, state: await updateState({
+            status: 'error',
+            message: 'Please open Flow again and tap Refresh.'
+          })
+        };
       }
       const saved = await chrome.storage.local.get('flowState');
-      if (!saved.flowState) sync().catch(() => {});
+      if (!saved.flowState) sync().catch(() => { });
       if (['injecting', 'linking'].includes(saved.flowState?.status) && !syncing && !reinjectSync && !refreshSync) {
-        return { success: true, state: await updateState({ status: 'error',
-          message: 'The last refresh was interrupted. Tap Refresh to reconnect.' }) };
+        return {
+          success: true, state: await updateState({
+            status: 'error',
+            message: 'The last refresh was interrupted. Tap Refresh to reconnect.'
+          })
+        };
       }
       return { success: true, state: saved.flowState || { status: 'linking' } };
     }
@@ -1353,9 +1401,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let credits = null;
       try { credits = await cachedCredits(message.force === true); } catch (error) { credits = { error: error.message }; }
       const slot = (st.slots || []).find(item => item.key === st.activeSlot);
-      return { success: true, status: st.status || 'linking', message: st.message || '',
+      return {
+        success: true, status: st.status || 'linking', message: st.message || '',
         userName: st.userName || '', userEmail: st.userEmail || '', daysLeft: st.daysLeft ?? null,
-        sessionName: slot?.name || '', credits };
+        sessionName: slot?.name || '', credits
+      };
     }
     if (message.type === 'OPEN_PORTAL') {
       const pages = { dashboard: '/portal/dashboard.php', plans: '/portal/dashboard.php#plans' };

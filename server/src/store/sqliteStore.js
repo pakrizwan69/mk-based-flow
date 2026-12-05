@@ -15,8 +15,10 @@ function createSqliteStore({ DatabaseSync, dbPath }) {
   }
 
   const db = new DatabaseSync(dbPath);
+  try { db.exec('PRAGMA journal_mode = WAL;'); } catch {
+    try { db.exec('PRAGMA journal_mode = DELETE;'); } catch { /* ignore */ }
+  }
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
 

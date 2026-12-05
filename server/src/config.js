@@ -39,13 +39,15 @@ function getConfig(overrides = {}) {
   const portRaw = overrides.port ?? process.env.PORT ?? fileCfg.port ?? 4000;
   const { port, socketPath } = resolveListenTarget(portRaw);
 
+  const defaultHost = (process.env.PORT || process.platform !== 'win32') ? '0.0.0.0' : '';
+
   return {
     serverRoot: SERVER_ROOT,
     dataDir: overrides.dataDir || process.env.FLOW_DATA_DIR || fileCfg.dataDir || DATA_DIR,
     dbPath: overrides.dbPath || process.env.FLOW_DB_PATH || fileCfg.dbPath || path.join(DATA_DIR, 'flowbymk.sqlite'),
     jsonDbPath: overrides.jsonDbPath || process.env.FLOW_JSON_DB_PATH || fileCfg.jsonDbPath || path.join(DATA_DIR, 'flowbymk.json'),
     dbDriver: overrides.dbDriver || process.env.FLOW_DB_DRIVER || fileCfg.dbDriver || 'auto',
-    host: overrides.host ?? process.env.HOST ?? fileCfg.host ?? '',
+    host: overrides.host ?? process.env.HOST ?? fileCfg.host ?? defaultHost,
     port: port ?? 4000,
     socketPath,
     publicUrl: String(overrides.publicUrl || process.env.PUBLIC_URL || fileCfg.publicUrl || 'https://flowbyrizi.site').replace(/\/+$/, ''),
