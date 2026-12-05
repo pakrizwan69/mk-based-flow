@@ -57,7 +57,7 @@ body { width: 368px; padding: 8px; color: var(--text); -webkit-font-smoothing: a
   background: conic-gradient(from 0deg, var(--a1), var(--a3), var(--a2), var(--a1)); animation: spin 5s linear infinite;
 }
 .logo-ring::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; z-index: -2; background: var(--glow); filter: blur(10px); opacity: .6; }
-.logo-ring img { width: 100%; height: 100%; border-radius: 50%; background: #fff; display: block; object-fit: cover; border: 2px solid #0e0e12; }
+.logo-ring img { width: 100%; height: 100%; border-radius: 50%; background: #060609; display: block; object-fit: cover; border: 2px solid #0e0e12; }
 .logo-ring.big { width: 76px; height: 76px; padding: 3px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 h1 { font-size: 18px; font-weight: 750; letter-spacing: -.3px; }
@@ -88,7 +88,7 @@ h1 span { background: var(--grad); -webkit-background-clip: text; background-cli
 }
 .profile:hover { border-color: rgba(255, 255, 255, .14); transform: translateY(-1px); }
 .avatar { position: relative; width: 44px; height: 44px; flex: none; }
-.avatar img { position: absolute; inset: 3px; width: 38px; height: 38px; border-radius: 50%; background: #fff; object-fit: cover; }
+.avatar img { position: absolute; inset: 3px; width: 38px; height: 38px; border-radius: 50%; background: #060609; object-fit: cover; }
 .avatar-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--a1), var(--a3), var(--a2), var(--a1)); animation: spin 6s linear infinite; }
 .presence { position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border-radius: 50%; background: #71717a; border: 2.5px solid #121217; transition: background .3s; }
 .presence.on { background: #22c55e; }

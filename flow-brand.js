@@ -61,7 +61,7 @@
     .hidden { display: none !important; }
 
     .brand { display: flex; align-items: center; gap: 10px; height: 40px; user-select: none; }
-    .brand img { width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(225,29,52,.45); }
+    .brand img { width: 30px; height: 30px; border-radius: 50%; background: #060609; box-shadow: 0 0 0 2px rgba(225,29,52,.45); }
     .brand b { color: #fff; font-size: 17px; font-weight: 600; letter-spacing: .2px; }
     .brand b span { color: #ff4d5e; }
 
@@ -77,7 +77,7 @@
     .pill.icon.spin svg { animation: spin 0.9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .avatar { width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: #fff;
+    .avatar { width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: #060609;
       box-shadow: 0 0 0 2px rgba(225,29,52,.55); overflow: hidden; transition: box-shadow .18s, transform .18s; }
     .avatar:hover { box-shadow: 0 0 0 3px rgba(255,77,94,.9); transform: scale(1.05); }
     .avatar img { width: 100%; height: 100%; display: block; }
@@ -95,7 +95,7 @@
     .close:hover { background: rgba(255,255,255,.16); }
 
     .me { display: flex; align-items: center; gap: 12px; margin: 10px 4px 10px; }
-    .me img { width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(225,29,52,.5); flex: none; }
+    .me img { width: 46px; height: 46px; border-radius: 50%; background: #060609; box-shadow: 0 0 0 2px rgba(225,29,52,.5); flex: none; }
     .me .who { min-width: 0; flex: 1; }
     .me .name { font-size: 16px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .me .mail { font-size: 12.5px; color: #a9a9b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }

@@ -72,7 +72,7 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
     .wrap { max-width: 880px; margin: 0 auto; }
     .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-dot { width: 40px; height: 40px; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; box-shadow: 0 6px 20px rgba(139,92,246,.35); border: 2px solid rgba(255,255,255,.22); flex: none; }
+    .brand-dot { width: 40px; height: 40px; border-radius: 50%; background: #060609; display: grid; place-items: center; overflow: hidden; box-shadow: 0 6px 20px rgba(34,197,94,.22); border: 1.5px solid rgba(255,255,255,.16); flex: none; }
     .brand-dot img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .brand h1 { font-size: 20px; font-weight: 700; }
     .brand h1 span { color: var(--accent); }
