@@ -123,11 +123,11 @@ function seedDefaults(db, config) {
     },
     channel: {
       enabled: false,
-      title: 'Follow FlowbyAura on WhatsApp',
+      title: 'Follow Pakflow on WhatsApp',
       link: 'https://whatsapp.com/channel/0029Vb8vZzRCXC3PTRV59E1p'
     },
     portal: {
-      brandName: 'FlowbyAura',
+      brandName: 'Pakflow',
       supportUrl: ''
     }
   };

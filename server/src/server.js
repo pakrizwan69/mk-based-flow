@@ -27,7 +27,7 @@ function createApp(configOverrides = {}) {
       const pathname = url.pathname;
 
       if (req.method === 'GET' && pathname === '/health') {
-        sendJson(res, 200, { ok: true, service: 'flowbyaura-server', timestamp: new Date().toISOString() });
+        sendJson(res, 200, { ok: true, service: 'pakflow-server', timestamp: new Date().toISOString() });
         return;
       }
 
@@ -88,7 +88,7 @@ if (require.main === module) {
     const displayHost = (!config.host || config.host === '0.0.0.0' || config.host === '::') ? 'localhost' : config.host;
     console.log('');
     console.log('==========================================================');
-    console.log('  FlowbyAura Management Server is running!');
+    console.log('  Pakflow Management Server is running!');
     console.log('==========================================================');
     console.log(`  Admin Panel   : http://${displayHost}:${actualPort}/admin/`);
     console.log(`  Member Portal : http://${displayHost}:${actualPort}/portal/dashboard.php`);

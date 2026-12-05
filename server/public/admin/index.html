@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>FlowbyAura — Admin Management Console</title>
+  <title>Pakflow — Admin Management Console</title>
   <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
@@ -16,8 +16,8 @@
     <div class="aurora a2"></div>
     <div class="login-card">
       <div class="login-brand-hero">
-        <img src="/admin/logo-full.png" alt="FlowbyAura" class="login-logo-full">
-        <h1>Flow<span>byAura</span></h1>
+        <img src="/admin/logo-full.png" alt="Pakflow" class="login-logo-full">
+        <h1>Pak<span>flow</span></h1>
         <p>Server &amp; User Management Console</p>
       </div>
       <form id="adminLoginForm" autocomplete="on">
@@ -42,9 +42,9 @@
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="brand-lockup compact">
-        <div class="brand-badge logo-img"><img src="/admin/logo-emblem.png" alt="FlowbyAura"></div>
+        <div class="brand-badge logo-img"><img src="/admin/logo-emblem.png" alt="Pakflow"></div>
         <div>
-          <h1>Flow<span>byAura</span></h1>
+          <h1>Pak<span>flow</span></h1>
           <p>Control Server</p>
         </div>
       </div>
@@ -86,7 +86,7 @@
       <header class="topbar">
         <div>
           <h2 id="pageTitle">Overview</h2>
-          <p id="pageSubtitle" class="muted">Monitor members, Aura credits, and Google Flow sessions.</p>
+          <p id="pageSubtitle" class="muted">Monitor members, Pakflow credits, and Google Flow sessions.</p>
         </div>
         <div class="topbar-actions">
           <span id="adminIdentity" class="identity-pill"></span>
@@ -105,7 +105,7 @@
               <h3>Connect Extension to This Server</h3>
               <button id="copyServerUrlBtn" class="btn ghost xs" type="button">Copy URL</button>
             </div>
-            <p class="muted sm-text">Open the FlowbyAura extension popup → <strong>⚙ Advanced Server Settings</strong> → paste the URL below and click <strong>Save Server URL</strong>:</p>
+            <p class="muted sm-text">Open the Pakflow extension popup → <strong>⚙ Advanced Server Settings</strong> → paste the URL below and click <strong>Save Server URL</strong>:</p>
             <div class="code-box" id="extensionUrlBox">https://flowbyrizi.site</div>
             <div class="quick-links">
               <button class="btn primary sm" data-goto="users" data-open-create="1" type="button">+ Create Member Account</button>
@@ -156,7 +156,7 @@
                 <th>Member</th>
                 <th>Status</th>
                 <th>Plan</th>
-                <th>Aura Credits</th>
+                <th>Pakflow Credits</th>
                 <th>Expiry</th>
                 <th>Devices</th>
                 <th>Actions</th>
@@ -239,8 +239,8 @@
       <section id="tab-settings" class="tab-panel hidden">
         <div class="settings-grid">
           <form id="tariffsForm" class="panel">
-            <h3>Aura Credit Tariffs</h3>
-            <p class="muted sm-text" style="margin-bottom:14px">Controls how many Aura credits are deducted per action across all connected extensions.</p>
+            <h3>Pakflow Credit Tariffs</h3>
+            <p class="muted sm-text" style="margin-bottom:14px">Controls how many Pakflow credits are deducted per action across all connected extensions.</p>
             <div class="form-grid-2">
               <div class="field"><label>Omni 1.1 Flash</label><input id="costOmni" type="number" min="0" required class="input"></div>
               <div class="field"><label>Veo 3.1 - Lite</label><input id="costLite" type="number" min="0" required class="input"></div>
@@ -276,7 +276,7 @@
             <h3>WhatsApp Announcement Modal</h3>
             <p class="muted sm-text" style="margin-bottom:14px">Displayed inside the extension popup after member sign-in.</p>
             <label class="check-row"><input id="channelEnabled" type="checkbox"><span>Show WhatsApp channel prompt on login</span></label>
-            <div class="field"><label>Modal Title</label><input id="channelTitle" type="text" class="input" placeholder="Follow FlowbyAura on WhatsApp"></div>
+            <div class="field"><label>Modal Title</label><input id="channelTitle" type="text" class="input" placeholder="Follow Pakflow on WhatsApp"></div>
             <div class="field"><label>Channel URL</label><input id="channelLink" type="url" class="input" placeholder="https://whatsapp.com/channel/..."></div>
             <button type="submit" class="btn primary sm">Save Channel Settings</button>
           </form>

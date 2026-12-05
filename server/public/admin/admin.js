@@ -78,7 +78,7 @@
 
   // Tab switching
   const TAB_META = {
-    overview: ['Overview', 'Monitor members, Aura credits, and Google Flow sessions.'],
+    overview: ['Overview', 'Monitor members, Pakflow credits, and Google Flow sessions.'],
     users: ['Users', 'Create, edit, suspend, and manage member credits and devices.'],
     cookies: ['Cookie Sessions', 'Manage Google Flow shared cookie slots and expiry reports.'],
     ledger: ['Credit Ledger', 'Audit video generations, 4K downloads, and manual adjustments.'],
@@ -179,7 +179,7 @@
       ['Total Members', s.totalMembers, `${s.activeMembers} active · ${s.expiringSoon} expiring ≤3d`],
       ['Suspended / Expired', `${s.suspendedMembers} / ${s.expiredMembers}`, 'Blocked from extension sync'],
       ['Active Cookie Slots', `${s.activeSlots} / ${s.totalSlots}`, `${s.openReports} expiry report(s)`],
-      ['Videos / 4K Downloads', `${fmt(s.totalVideos)} / ${fmt(s.total4kDownloads)}`, `${fmt(s.totalCreditsSpent)} Aura credits spent`]
+      ['Videos / 4K Downloads', `${fmt(s.totalVideos)} / ${fmt(s.total4kDownloads)}`, `${fmt(s.totalCreditsSpent)} Pakflow credits spent`]
     ];
     $('kpiGrid').innerHTML = kpis.map(([label, val, sub]) => `
       <div class="kpi-card">

@@ -1,7 +1,7 @@
 {
-  "name": "flowbyaura-server",
+  "name": "pakflow-server",
   "version": "1.0.0",
-  "description": "User management, cookie session, and Aura credit ledger server for the FlowbyAura extension.",
+  "description": "User management, cookie session, and Pakflow credit ledger server for the Pakflow extension.",
   "private": true,
   "scripts": {
     "start": "node src/server.js",

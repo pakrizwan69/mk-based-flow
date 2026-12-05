@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "FlowbyAura",
-  "short_name": "FlowbyAura",
-  "version": "3.4.31",
+  "name": "Pakflow",
+  "short_name": "Pakflow",
+  "version": "3.4.32",
   "minimum_chrome_version": "119",
-  "description": "Your FlowbyAura membership for Google Flow. Create Veo videos with your Aura credits.",
+  "description": "Your Pakflow membership for Google Flow. Create Veo videos with your Pakflow credits.",
   "permissions": [
     "cookies",
     "storage",
@@ -63,7 +63,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "FlowbyAura",
+    "default_title": "Pakflow",
     "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
   },
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }

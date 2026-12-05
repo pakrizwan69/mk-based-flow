@@ -672,7 +672,7 @@
             const result = await chrome.runtime.sendMessage({ type: "SET_DISPLAY_MODEL", model: model.id });
             if (!result?.success) throw new Error(result?.error || "Could not save model selection.");
           } catch (error) {
-            console.warn("FlowbyAura model selection:", error);
+            console.warn("Pakflow model selection:", error);
           } finally {
             pendingChoices -= 1;
           }
@@ -949,7 +949,7 @@
             item.setAttribute("aria-disabled", "true");
             item.setAttribute("aria-hidden", "true");
             item.tabIndex = -1;
-            item.title = "FlowbyAura uses one video";
+            item.title = "Pakflow uses one video";
           }
         }
       }

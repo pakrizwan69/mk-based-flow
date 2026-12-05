@@ -35,7 +35,7 @@ function getConfig(overrides = {}) {
     tokenTtlDays: Number(overrides.tokenTtlDays || process.env.TOKEN_TTL_DAYS || fileCfg.tokenTtlDays || 30),
     adminBootstrapEmail: String(overrides.adminEmail || process.env.ADMIN_EMAIL || fileCfg.adminEmail || 'pakflow@gmail.com').trim().toLowerCase(),
     adminBootstrapPassword: String(overrides.adminPassword || process.env.ADMIN_PASSWORD || fileCfg.adminPassword || 'admin@123'),
-    adminBootstrapName: String(overrides.adminName || process.env.ADMIN_NAME || fileCfg.adminName || 'FlowbyAura Admin')
+    adminBootstrapName: String(overrides.adminName || process.env.ADMIN_NAME || fileCfg.adminName || 'Pakflow Admin')
   };
 }
 

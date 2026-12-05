@@ -188,7 +188,7 @@ function buildExtensionZipBuffer({ extensionDir, serverUrl = '' } = {}) {
   }
 
   return {
-    filename: `FlowbyAura-extension-v${version}.zip`,
+    filename: `Pakflow-extension-v${version}.zip`,
     version,
     fileCount: entries.length,
     buffer: createZipBuffer(entries)
@@ -201,7 +201,7 @@ if (require.main === module) {
   const distDir = path.resolve(__dirname, '../dist');
   fs.mkdirSync(distDir, { recursive: true });
   const built = buildExtensionZipBuffer({ extensionDir: extRoot, serverUrl });
-  const outPath = path.join(distDir, 'FlowbyAura-extension.zip');
+  const outPath = path.join(distDir, 'Pakflow-extension.zip');
   fs.writeFileSync(outPath, built.buffer);
   console.log(`Built ${outPath} (${built.fileCount} files, ${built.buffer.length} bytes, default server: ${serverUrl})`);
 }

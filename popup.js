@@ -12,7 +12,7 @@
     injecting: { chip: 'wait', label: 'Connecting', text: 'Connecting you to Flow…' },
     linking: { chip: 'wait', label: 'Checking', text: 'Checking your account…' },
     no_sessions: { chip: 'wait', label: 'Preparing', text: 'Your access is being prepared. Please try again in a few minutes.' },
-    disconnected: { chip: 'bad', label: 'Signed out', text: 'Sign in to your FlowbyAura account to get started.' },
+    disconnected: { chip: 'bad', label: 'Signed out', text: 'Sign in to your Pakflow account to get started.' },
     error: { chip: 'bad', label: 'Needs attention', text: 'We couldn’t connect you right now. Tap Refresh to try again.' }
   };
   let state = {};

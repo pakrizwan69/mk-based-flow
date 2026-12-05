@@ -157,15 +157,15 @@
     host = document.createElement('flow-by-mk-ui');
     shadow = host.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `<style>${CSS}</style>
-      <div class="fixed brand hidden" id="brand"><img alt="" src="${LOGO}"><b>Flow<span>byAura</span></b></div>
+      <div class="fixed brand hidden" id="brand"><img alt="" src="${LOGO}"><b>Pak<span>flow</span></b></div>
       <div class="fixed bar hidden" id="bar">
-        <button class="pill credit" id="credits" title="Your Aura credits"><i class="dot"></i><span>Aura credits</span></button>
+        <button class="pill credit" id="credits" title="Your Pakflow credits"><i class="dot"></i><span>Pakflow credits</span></button>
         <button class="pill" id="plans" title="See plans">${ICON_SPARK}<span>Plans</span></button>
         <button class="pill" id="dash" title="Open your dashboard"><span>Dashboard</span></button>
         <button class="pill icon" id="refresh" title="Refresh connection">${ICON_REFRESH}</button>
       </div>
-      <button class="fixed avatar hidden" id="avatar" title="FlowbyAura account"><img alt="FlowbyAura" src="${LOGO}"></button>
-      <div class="fixed card hidden" id="card" role="dialog" aria-label="FlowbyAura account"></div>`;
+      <button class="fixed avatar hidden" id="avatar" title="Pakflow account"><img alt="Pakflow" src="${LOGO}"></button>
+      <div class="fixed card hidden" id="card" role="dialog" aria-label="Pakflow account"></div>`;
     brandEl = shadow.getElementById('brand');
     barEl = shadow.getElementById('bar');
     avatarEl = shadow.getElementById('avatar');
@@ -197,7 +197,7 @@
   function renderPill() {
     const c = profile?.credits;
     const label = creditPill.querySelector('span');
-    if (!c || c.error) label.textContent = 'Aura credits';
+    if (!c || c.error) label.textContent = 'Pakflow credits';
     else label.textContent = c.unlimited ? 'Unlimited' : `${fmt(c.balance)} credits`;
     creditPill.classList.toggle('premium', Boolean(c && !c.error && c.unlimited));
   }
@@ -215,16 +215,16 @@
     cardEl.classList.toggle('premium', Boolean(c?.unlimited));
     cardEl.innerHTML = `
       <div class="top">
-        <div class="wordmark">Flow<span>byAura</span></div>
+        <div class="wordmark">Pak<span>flow</span></div>
         <button class="close" id="x" aria-label="Close">&times;</button>
       </div>
       <div class="me">
         <img alt="" src="${LOGO}">
-        <div class="who"><div class="name">${esc(name)}</div><div class="mail">${esc(p.userEmail || (loading ? 'Getting your account…' : 'Sign in to your FlowbyAura account'))}</div></div>
+        <div class="who"><div class="name">${esc(name)}</div><div class="mail">${esc(p.userEmail || (loading ? 'Getting your account…' : 'Sign in to your Pakflow account'))}</div></div>
         <span class="badge">${esc(planName)}</span>
       </div>
       <div class="box credits">
-        <div class="label">${ICON_SPARK} Aura credits</div>
+        <div class="label">${ICON_SPARK} Pakflow credits</div>
         <div class="big">${c ? (c.unlimited ? 'Unlimited' : fmt(c.balance)) : '—'}${c && !c.unlimited ? `<small>/ ${fmt(c.planCredits)}</small>` : ''}</div>
         <div class="meter"><i style="width:${pct}%"></i></div>
         <div class="row"><span>Subscription</span><b>${p.daysLeft == null ? '—' : `${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} left`}</b></div>
@@ -245,7 +245,7 @@
       <button class="btn ghost" id="dash2">Open dashboard</button>
       <button class="btn ghost" id="refresh2">${ICON_REFRESH} Refresh connection</button>
       <div class="status ${ok ? 'ok' : 'bad'}"><i></i><span>${ok ? 'Connected · ready to create' : esc(p.message || 'Connecting…')}</span></div>
-      <div class="foot">FlowbyAura · Premium Google Flow access</div>`;
+      <div class="foot">Pakflow · Premium Google Flow access</div>`;
     cardEl.querySelector('#x').addEventListener('click', () => toggleCard(false));
     cardEl.querySelector('#upgrade').addEventListener('click', () => send({ type: 'OPEN_PORTAL', page: 'plans' }));
     cardEl.querySelector('#dash2').addEventListener('click', () => send({ type: 'OPEN_PORTAL', page: 'dashboard' }));

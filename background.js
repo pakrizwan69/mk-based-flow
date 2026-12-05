@@ -667,7 +667,7 @@ async function refreshProxy(base, sid) {
   }
   const after = await chrome.proxy.settings.get({ incognito: false });
   if (after.levelOfControl === 'controlled_by_other_extensions') {
-    throw new Error('Another extension (VPN or proxy) is blocking FlowbyAura. Turn it off, then tap Refresh.');
+    throw new Error('Another extension (VPN or proxy) is blocking Pakflow. Turn it off, then tap Refresh.');
   }
   return { enabled: true };
 }
@@ -929,7 +929,7 @@ async function doSync(force = false, selectedSlot = '', capturedTabs = [], openF
   const sid = await getPortalSession(base);
   if (!sid) {
     await clearTrackedCookies(saved.trackedCookies);
-    const state = await updateState({ status: 'disconnected', message: 'Sign in to your FlowbyAura account to get started.', slots: [], activeSlot: '', userEmail: '', userName: '', daysLeft: null });
+    const state = await updateState({ status: 'disconnected', message: 'Sign in to your Pakflow account to get started.', slots: [], activeSlot: '', userEmail: '', userName: '', daysLeft: null });
     return { success: false, error: state.message, state };
   }
 

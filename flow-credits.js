@@ -58,7 +58,7 @@
     const widget = ensureWidget();
     if (!widget) return;
     if (!snapshot?.connected) {
-      widget.textContent = "Aura credits: sign in to FlowbyAura";
+      widget.textContent = "Pakflow credits: sign in to Pakflow";
       return;
     }
     const model = displayModel();
@@ -66,7 +66,7 @@
     widget.replaceChildren();
     const balance = document.createElement("strong");
     balance.style.display = "block";
-    balance.textContent = `Aura credits: ${snapshot.unlimited ? "Unlimited" : snapshot.balance.toLocaleString()}`;
+    balance.textContent = `Pakflow credits: ${snapshot.unlimited ? "Unlimited" : snapshot.balance.toLocaleString()}`;
     const detail = document.createElement("span");
     detail.style.color = "#b8b8b8";
     detail.textContent = `${model.label} · ${cost.toLocaleString()} credits per video`;
@@ -87,7 +87,7 @@
       const result = await chrome.runtime.sendMessage({ type: "GET_CREDITS" });
       if (revision !== snapshotRevision) return;
       if (result?.success) { snapshot = result; render(); }
-      else { snapshot = null; const widget = ensureWidget(); if (widget) widget.textContent = result?.error || "Aura credits unavailable"; }
+      else { snapshot = null; const widget = ensureWidget(); if (widget) widget.textContent = result?.error || "Pakflow credits unavailable"; }
     } catch (_) { /* The extension may be reloading. */ }
     })();
     try { await refreshTask; } finally {
@@ -198,9 +198,9 @@
   function blockIfUnavailable(event) {
     const model = displayModel();
     const cost = core.normalizeConfig(snapshot?.config).modelCosts[model.id];
-    const message = !snapshot?.connected ? "Sign in to FlowbyAura before creating videos." :
+    const message = !snapshot?.connected ? "Sign in to Pakflow before creating videos." :
       (!snapshot.unlimited && Number.isFinite(cost) && snapshot.balance < cost ?
-        `Not enough Aura credits for ${model.label}.` : "");
+        `Not enough Pakflow credits for ${model.label}.` : "");
     if (!message) return false;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -216,7 +216,7 @@
       const registered = await job.registration;
       const bound = await output.binding;
       if (!registered?.success || (bound && !bound.success)) {
-        billingError = registered?.error || bound?.error || 'Could not track this video. Tap Refresh in FlowbyAura and try again.';
+        billingError = registered?.error || bound?.error || 'Could not track this video. Tap Refresh in Pakflow and try again.';
         output.done = true;
         render();
         return;
@@ -330,7 +330,7 @@
     if (pendingDownloads.has(button)) return;
     const cost = core.normalizeConfig(snapshot?.config).downloadCosts.video4k;
     if (!snapshot?.connected || (!snapshot.unlimited && snapshot.balance < cost)) {
-      billingError = !snapshot?.connected ? 'Sign in to FlowbyAura before downloading.' : 'Not enough Aura credits for a 4K download.';
+      billingError = !snapshot?.connected ? 'Sign in to Pakflow before downloading.' : 'Not enough Pakflow credits for a 4K download.';
       render();
       return;
     }

@@ -52,7 +52,7 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>FlowbyAura Member Portal</title>
+  <title>Pakflow Member Portal</title>
   <style>
     :root {
       color-scheme: dark;
@@ -121,9 +121,9 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
   <div class="wrap">
     <div class="top">
       <div class="brand">
-        <div class="brand-dot"><img src="/admin/logo-emblem.png" alt="FlowbyAura"></div>
+        <div class="brand-dot"><img src="/admin/logo-emblem.png" alt="Pakflow"></div>
         <div>
-          <h1>Flow<span>byAura</span> Portal</h1>
+          <h1>Pak<span>flow</span> Portal</h1>
           <div style="font-size:12px;color:var(--muted)">Member Account &amp; Credit Ledger</div>
         </div>
       </div>
@@ -137,7 +137,7 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
     ${!signedIn ? `
       <div class="card login-box">
         <h2 style="font-size:20px;margin-bottom:6px">Member Sign In</h2>
-        <p style="font-size:13px;color:var(--muted);margin-bottom:18px">Sign in with your FlowbyAura credentials to sync your extension automatically.</p>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:18px">Sign in with your Pakflow credentials to sync your extension automatically.</p>
         <form id="portalLoginForm">
           <div class="field">
             <label for="email">Email Address</label>
@@ -159,7 +159,7 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
           <div style="font-size:13px;color:var(--muted);margin-top:4px">${escapeHtml(dto.email)}</div>
         </div>
         <div class="card kpi">
-          <h3>Aura Credits</h3>
+          <h3>Pakflow Credits</h3>
           <div class="val">${dto.unlimited ? '∞ Unlimited' : escapeHtml(Number(dto.balance).toLocaleString('en-US'))}</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px">${dto.unlimited ? 'No deduction limit' : `of ${escapeHtml(Number(dto.planCredits).toLocaleString('en-US'))} plan allowance`}</div>
           <div class="meter"><i style="width:${pct}%"></i></div>
@@ -173,19 +173,19 @@ function renderPortalPage({ req, user, tariffs, channel, ledger }) {
 
       <div id="plans" class="card">
         <h2 style="font-size:16px;margin-bottom:4px">Available Plans</h2>
-        <p style="font-size:12.5px;color:var(--muted)">Contact your administrator to upgrade or top up your Aura credit allowance.</p>
+        <p style="font-size:12.5px;color:var(--muted)">Contact your administrator to upgrade or top up your Pakflow credit allowance.</p>
         <div class="plans">
           <div class="plan ${dto.plan === 'credits_25000' ? 'active' : ''}">
             <h4>25K Plan</h4>
-            <p>25,000 Aura credits per cycle</p>
+            <p>25,000 Pakflow credits per cycle</p>
           </div>
           <div class="plan ${dto.plan === 'credits_45000' ? 'active' : ''}">
             <h4>45K Plan</h4>
-            <p>45,000 Aura credits per cycle</p>
+            <p>45,000 Pakflow credits per cycle</p>
           </div>
           <div class="plan ${dto.plan === 'unlimited' ? 'active' : ''}">
             <h4>Unlimited Plan</h4>
-            <p>Unlimited Aura video creations</p>
+            <p>Unlimited Pakflow video creations</p>
           </div>
         </div>
         ${channel?.enabled && channel?.link ? `<div style="margin-top:14px"><a class="btn" href="${escapeHtml(channel.link)}" target="_blank" rel="noopener">${escapeHtml(channel.title || 'WhatsApp Support Channel')}</a></div>` : ''}

@@ -104,7 +104,7 @@ test('Full end-to-end admin + extension + portal integration', async () => {
 
     const adminHtml = await fetch(baseUrl + '/admin/');
     assert.equal(adminHtml.status, 200);
-    assert.match(await adminHtml.text(), /FlowbyAura/);
+    assert.match(await adminHtml.text(), /Pakflow|Pak<span>flow<\/span>/);
 
     // 2. Unauthorized admin endpoint rejection
     const unauth = await reqJson(baseUrl, '/api/admin/users');

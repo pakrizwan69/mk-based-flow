@@ -1,6 +1,6 @@
-# FlowbyAura User & Session Management Server
+# Pakflow User & Session Management Server
 
-Standalone Node.js server (zero external `npm` dependencies, built-in `node:sqlite`) tailored for the **FlowbyAura** Chrome extension.
+Standalone Node.js server (zero external `npm` dependencies, built-in `node:sqlite`) tailored for the **Pakflow** Chrome extension.
 
 ## Quick Start
 
@@ -27,7 +27,7 @@ To reset an admin password from the terminal:
 node src/reset-admin.js pakflow@gmail.com NewStrongPass123!
 ```
 
-## Connecting the FlowbyAura Extension
+## Connecting the Pakflow Extension
 
 1. Load `D:\FlowByMk` in `chrome://extensions` (Developer mode → Load unpacked).
 2. Extension defaults to `https://flowbyrizi.site`. For local testing before deploying, expand **⚙ Advanced Server Settings** in the popup, enter `http://localhost:4000`, and click **Save Server URL**.

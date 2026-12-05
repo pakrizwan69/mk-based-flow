@@ -218,7 +218,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
     }
     sendText(res, 200, lines.join('\r\n'), {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="flowbyaura-users.csv"'
+      'Content-Disposition': 'attachment; filename="pakflow-users.csv"'
     });
     return true;
   }
@@ -726,7 +726,7 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       tariffs: normalizeTariffs(getSetting(db, 'tariffs', DEFAULT_TARIFFS)),
       proxy: getSetting(db, 'proxy', { enabled: false, scheme: 'PROXY', host: '', port: 3128, username: '', password: '' }),
       channel: getSetting(db, 'channel', { enabled: false, title: '', link: '' }),
-      portal: getSetting(db, 'portal', { brandName: 'FlowbyAura', supportUrl: '' })
+      portal: getSetting(db, 'portal', { brandName: 'Pakflow', supportUrl: '' })
     });
     return true;
   }
@@ -757,14 +757,14 @@ async function handleAdminApi({ req, res, pathname, url, db, config }) {
       const c = body.channel || {};
       setSetting(db, 'channel', {
         enabled: Boolean(c.enabled),
-        title: String(c.title || 'Follow FlowbyAura on WhatsApp').trim(),
+        title: String(c.title || 'Follow Pakflow on WhatsApp').trim(),
         link: String(c.link || '').trim()
       });
     }
     if (body.portal !== undefined) {
       const pt = body.portal || {};
       setSetting(db, 'portal', {
-        brandName: String(pt.brandName || 'FlowbyAura').trim(),
+        brandName: String(pt.brandName || 'Pakflow').trim(),
         supportUrl: String(pt.supportUrl || '').trim()
       });
     }

@@ -272,7 +272,7 @@ async function handleExtensionApi({ req, res, pathname, url, db, config }) {
         } else {
           const currentBalance = Number(freshUser.credit_balance ?? 0);
           if (currentBalance < cost) {
-            throw new HttpError(402, 'Insufficient Aura credits. Please upgrade or top up your account.');
+            throw new HttpError(402, 'Insufficient Pakflow credits. Please upgrade or top up your account.');
           }
           const newBalance = currentBalance - cost;
           db.prepare(`
