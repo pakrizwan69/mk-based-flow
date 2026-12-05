@@ -3,7 +3,6 @@
   const $ = id => document.getElementById(id);
   const creditCore = globalThis.FlowCreditsCore;
   const PLAN_NAMES = { credits_25000: '25K Plan', credits_45000: '45K Plan', unlimited: 'Unlimited' };
-  const DEFAULT_BACKEND = 'https://flowbyrizi.site';
 
   // Server/developer wording never reaches the member.
   const TECHNICAL = /cookie|session|inject|slot|payload|declarative|HTTP \d|unreadable|JSON|token|portal returned/i;
@@ -233,41 +232,7 @@
   // Open Google Flow
   $('openFlowButton')?.addEventListener('click', () => { chrome.tabs.create({ url: 'https://flow.google.com/' }); window.close(); });
 
-  function showServerStatus(msg, type = 'info') {
-    const el = $('serverStatus');
-    if (!el) return;
-    el.textContent = msg;
-    el.className = `status-msg ${type}`;
-    el.classList.remove('hidden');
-  }
-
-  // Advanced Server Settings
-  $('saveServerBtn')?.addEventListener('click', async () => {
-    const input = $('serverUrlInput');
-    const val = (input?.value || '').trim();
-    if (!val) return;
-    try {
-      const parsed = new URL(val);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        showServerStatus('Please enter a valid HTTP/HTTPS server address.', 'error');
-        return;
-      }
-      showServerStatus('Saving server URL…', 'info');
-      const res = await send({ type: 'SET_PORTAL_BASE', portalBase: val });
-      if (res?.success) {
-        showServerStatus('Server URL updated! Sign in with your account.', 'success');
-        render(res.syncResult?.state || state);
-        refreshCredits(true);
-      } else {
-        showServerStatus(res?.error || 'Could not connect to that server.', 'error');
-      }
-    } catch (e) {
-      showServerStatus('Invalid URL format: ' + e.message, 'error');
-    }
-  });
-
   const openPortal = page => async () => { await send({ type: 'OPEN_PORTAL', page }); window.close(); };
-  $('openPortalButton')?.addEventListener('click', openPortal('dashboard'));
   $('plansButton')?.addEventListener('click', openPortal('plans'));
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -278,12 +243,6 @@
 
   if ($('version')) $('version').textContent = `v${chrome.runtime.getManifest().version}`;
   render({ status: 'linking' });
-
-  // Initialize server URL input
-  chrome.storage.local.get(['portalBase', 'veo31ultra_backend_url', 'flowState']).then(saved => {
-    const currentUrl = saved.portalBase || saved.veo31ultra_backend_url || DEFAULT_BACKEND;
-    if ($('serverUrlInput')) $('serverUrlInput').value = currentUrl;
-  }).catch(() => {});
 
   // Paint the last known state immediately (no network), then refresh.
   Promise.all([chrome.storage.local.get('flowState'), chrome.storage.session.get('creditsCache')]).then(([local, session]) => {

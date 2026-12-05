@@ -170,18 +170,6 @@ function buildExtensionZipBuffer({ extensionDir, serverUrl = '' } = {}) {
         `const DEFAULT_PORTAL = '${origin}';`
       );
       data = Buffer.from(text, 'utf8');
-    } else if (origin && relName === 'popup.js') {
-      const text = data.toString('utf8').replace(
-        /const DEFAULT_BACKEND = '[^']*';/,
-        `const DEFAULT_BACKEND = '${origin}';`
-      );
-      data = Buffer.from(text, 'utf8');
-    } else if (origin && relName === 'popup.html') {
-      const text = data.toString('utf8').replace(
-        /(<input id="serverUrlInput"[^>]*placeholder=")[^"]*(")/,
-        `$1${origin}$2`
-      );
-      data = Buffer.from(text, 'utf8');
     }
 
     entries.push({ name: relName, data });

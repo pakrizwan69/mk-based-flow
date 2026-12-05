@@ -106,8 +106,6 @@
 
         <p id="loginStatus" class="status-msg hidden" role="status"></p>
       </form>
-
-      <button id="openPortalButton" class="ghost wide reveal" style="--d:3" type="button">Sign in via Web Portal</button>
     </section>
 
     <!-- WhatsApp Channel Prompt Modal -->
@@ -119,18 +117,6 @@
         <button id="channelSkipBtn" type="button" class="ghost wide" style="margin-top:8px">Skip &amp; Continue</button>
       </div>
     </div>
-
-    <!-- Collapsible Advanced Server Settings -->
-    <details id="serverDetails" class="server-config reveal" style="--d:5">
-      <summary>⚙ Advanced Server Settings</summary>
-      <div class="server-config-body">
-        <label for="serverUrlInput" style="font-size:11px;color:var(--muted)">Server / Database URL:</label>
-        <input id="serverUrlInput" type="url" class="form-input" style="height:34px;font-size:12px" placeholder="https://flowbyrizi.site">
-        <button id="saveServerBtn" type="button" class="ghost" style="height:32px;font-size:12px">Save Server URL</button>
-        <p id="serverStatus" class="status-msg hidden" role="status"></p>
-        <small>Connects to the site database with automatic Zero-Store cookie injection.</small>
-      </div>
-    </details>
 
     <p id="statusText" class="note reveal" style="--d:6" aria-live="polite">Checking your account…</p>
     <footer class="reveal" style="--d:6"><span>Pakflow</span><span class="sep">•</span><span id="version"></span></footer>

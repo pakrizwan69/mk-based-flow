@@ -1156,7 +1156,9 @@ async function discoverOpenPortalTabs() {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
-  discoverOpenPortalTabs().then(() => sync()).catch(() => {});
+  chrome.storage.local.remove(['portalBase', 'veo31ultra_backend_url']).catch(() => {}).finally(() => {
+    discoverOpenPortalTabs().then(() => sync()).catch(() => {});
+  });
 });
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
