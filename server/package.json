@@ -1,0 +1,15 @@
+{
+  "name": "flowbyaura-server",
+  "version": "1.0.0",
+  "description": "User management, cookie session, and Aura credit ledger server for the FlowbyAura extension.",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/server.test.js",
+    "reset-admin": "node src/reset-admin.js",
+    "build-extension": "node src/buildExtensionZip.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

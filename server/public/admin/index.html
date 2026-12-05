@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlowbyAura — Admin Management Console</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <!-- Toast stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Admin Login View -->
+  <section id="loginView" class="login-screen">
+    <div class="aurora a1"></div>
+    <div class="aurora a2"></div>
+    <div class="login-card">
+      <div class="login-brand-hero">
+        <img src="/admin/logo-full.png" alt="FlowbyAura" class="login-logo-full">
+        <p>Server &amp; User Management Console</p>
+      </div>
+      <form id="adminLoginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginEmail">Admin Email</label>
+          <input id="loginEmail" type="email" required placeholder="admin@flowbymk.local" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <button id="loginSubmitBtn" type="submit" class="btn primary wide">Sign In to Console</button>
+        <p id="loginError" class="form-error hidden"></p>
+      </form>
+      <div class="login-foot">
+        <a href="/portal/dashboard.php">Member Web Portal →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Console -->
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand-lockup compact">
+        <div class="brand-badge logo-img"><img src="/admin/logo-emblem.png" alt="FlowbyAura"></div>
+        <div>
+          <h1>Flow<span>byAura</span></h1>
+          <p>Control Server</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-ico">◈</span><span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="users">
+          <span class="nav-ico">◉</span><span>Users</span>
+          <span id="navUserCount" class="nav-pill">0</span>
+        </button>
+        <button class="nav-item" data-tab="cookies">
+          <span class="nav-ico">⬡</span><span>Cookie Sessions</span>
+          <span id="navSlotCount" class="nav-pill">0</span>
+        </button>
+        <button class="nav-item" data-tab="ledger">
+          <span class="nav-ico">≡</span><span>Credit Ledger</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span class="nav-ico">⚙</span><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="server-pill">
+          <span class="dot-ok"></span>
+          <div class="server-pill-text">
+            <strong>Server Online</strong>
+            <span id="sidebarOrigin">localhost</span>
+          </div>
+        </div>
+        <a class="btn ghost wide sm" href="/portal/dashboard.php" target="_blank" rel="noopener">Open Member Portal</a>
+        <button id="adminLogoutBtn" class="btn ghost wide sm" type="button">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="pageTitle">Overview</h2>
+          <p id="pageSubtitle" class="muted">Monitor members, Aura credits, and Google Flow sessions.</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="adminIdentity" class="identity-pill"></span>
+          <button id="globalRefreshBtn" class="btn ghost sm" type="button">↻ Refresh</button>
+          <button id="quickAddUserBtn" class="btn primary sm" type="button">+ New User</button>
+        </div>
+      </header>
+
+      <!-- TAB: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="split-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Connect Extension to This Server</h3>
+              <button id="copyServerUrlBtn" class="btn ghost xs" type="button">Copy URL</button>
+            </div>
+            <p class="muted sm-text">Open the FlowbyAura extension popup → <strong>⚙ Advanced Server Settings</strong> → paste the URL below and click <strong>Save Server URL</strong>:</p>
+            <div class="code-box" id="extensionUrlBox">https://flowbyrizi.site</div>
+            <div class="quick-links">
+              <button class="btn primary sm" data-goto="users" data-open-create="1" type="button">+ Create Member Account</button>
+              <button class="btn ghost sm" data-goto="cookies" type="button">Manage Flow Cookies</button>
+              <a class="btn ghost sm" href="/api/admin/extension-zip?server=https://flowbyrizi.site">⬇ Extension ZIP (flowbyrizi.site)</a>
+              <a id="downloadCurrentHostZip" class="btn ghost sm" href="/api/admin/extension-zip">⬇ Extension ZIP (Current Host)</a>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Recent Credit &amp; Account Activity</h3>
+              <button class="btn ghost xs" data-goto="ledger" type="button">View All</button>
+            </div>
+            <div id="overviewActivity" class="activity-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: USERS -->
+      <section id="tab-users" class="tab-panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <input id="userSearchInput" type="search" class="input search-input" placeholder="Search name, email, or notes…">
+            <select id="userStatusFilter" class="input select-sm">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="expired">Expired</option>
+              <option value="suspended">Suspended</option>
+            </select>
+            <select id="userPlanFilter" class="input select-sm">
+              <option value="">All Plans</option>
+              <option value="credits_25000">25K Plan</option>
+              <option value="credits_45000">45K Plan</option>
+              <option value="unlimited">Unlimited</option>
+            </select>
+          </div>
+          <div class="toolbar-right">
+            <a id="exportCsvBtn" class="btn ghost sm" href="/api/admin/users/export">Export CSV</a>
+            <button id="createUserBtn" class="btn primary sm" type="button">+ Create User</button>
+          </div>
+        </div>
+
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Status</th>
+                <th>Plan</th>
+                <th>Aura Credits</th>
+                <th>Expiry</th>
+                <th>Devices</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+          <div id="usersEmpty" class="empty-state hidden">No users match your filters. Create your first member account to get started.</div>
+        </div>
+      </section>
+
+      <!-- TAB: COOKIE SESSIONS -->
+      <section id="tab-cookies" class="tab-panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <p class="muted sm-text">Shared Google Flow cookies stored on the server and streamed to extensions in Zero-Store memory mode.</p>
+          </div>
+          <div class="toolbar-right">
+            <button id="clearReportsBtn" class="btn ghost sm" type="button">Clear Expiry Reports</button>
+            <button id="createCookieSlotBtn" class="btn primary sm" type="button">+ Add Cookie Session</button>
+          </div>
+        </div>
+
+        <div id="cookieSlotsGrid" class="slots-grid"></div>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel-head">
+            <h3>Extension Expiry Reports</h3>
+            <span class="muted sm-text">Triggered automatically if Flow redirects a member to Google Sign-In</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Slot</th><th>Version</th><th>Reported By</th><th>Reason</th><th>Time</th></tr>
+              </thead>
+              <tbody id="reportsTableBody"></tbody>
+            </table>
+            <div id="reportsEmpty" class="empty-state hidden">No expiry reports logged.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LEDGER -->
+      <section id="tab-ledger" class="tab-panel hidden">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <select id="ledgerKindFilter" class="input select-sm">
+              <option value="">All Activity</option>
+              <option value="generation">Video Generations</option>
+              <option value="download_4k">4K Downloads</option>
+              <option value="admin_adjust">Admin Adjustments</option>
+              <option value="plan_assign">Plan Assignments</option>
+            </select>
+          </div>
+          <div class="toolbar-right">
+            <button id="reloadLedgerBtn" class="btn ghost sm" type="button">↻ Reload Ledger</button>
+          </div>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>User</th>
+                <th>Kind</th>
+                <th>Model</th>
+                <th>Credits</th>
+                <th>Balance After</th>
+                <th>Note / Charge ID</th>
+                <th>Time (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerTableBody"></tbody>
+          </table>
+          <div id="ledgerEmpty" class="empty-state hidden">No ledger entries recorded yet.</div>
+        </div>
+      </section>
+
+      <!-- TAB: SETTINGS -->
+      <section id="tab-settings" class="tab-panel hidden">
+        <div class="settings-grid">
+          <form id="tariffsForm" class="panel">
+            <h3>Aura Credit Tariffs</h3>
+            <p class="muted sm-text" style="margin-bottom:14px">Controls how many Aura credits are deducted per action across all connected extensions.</p>
+            <div class="form-grid-2">
+              <div class="field"><label>Omni 1.1 Flash</label><input id="costOmni" type="number" min="0" required class="input"></div>
+              <div class="field"><label>Veo 3.1 - Lite</label><input id="costLite" type="number" min="0" required class="input"></div>
+              <div class="field"><label>Veo 3.1 - Fast</label><input id="costFast" type="number" min="0" required class="input"></div>
+              <div class="field"><label>Veo 3.1 - Quality</label><input id="costQuality" type="number" min="0" required class="input"></div>
+              <div class="field"><label>4K Video Download</label><input id="cost4k" type="number" min="0" required class="input"></div>
+            </div>
+            <button type="submit" class="btn primary sm">Save Tariffs</button>
+          </form>
+
+          <form id="proxyForm" class="panel">
+            <h3>Single-IP VPS Proxy</h3>
+            <p class="muted sm-text" style="margin-bottom:14px">Optional shared proxy sent via <code>/api/extension/proxy.php</code> for Flow hosts.</p>
+            <label class="check-row"><input id="proxyEnabled" type="checkbox"><span>Enable single-IP proxy for members</span></label>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>Scheme</label>
+                <select id="proxyScheme" class="input">
+                  <option value="PROXY">HTTP (PROXY)</option>
+                  <option value="HTTPS">HTTPS</option>
+                  <option value="SOCKS5">SOCKS5</option>
+                </select>
+              </div>
+              <div class="field"><label>Port</label><input id="proxyPort" type="number" min="1" max="65535" class="input" placeholder="3128"></div>
+              <div class="field"><label>Host / IP</label><input id="proxyHost" type="text" class="input" placeholder="123.45.67.89"></div>
+              <div class="field"><label>Username</label><input id="proxyUser" type="text" class="input" placeholder="optional"></div>
+              <div class="field"><label>Password</label><input id="proxyPass" type="text" class="input" placeholder="optional"></div>
+            </div>
+            <button type="submit" class="btn primary sm">Save Proxy Settings</button>
+          </form>
+
+          <form id="channelForm" class="panel">
+            <h3>WhatsApp Announcement Modal</h3>
+            <p class="muted sm-text" style="margin-bottom:14px">Displayed inside the extension popup after member sign-in.</p>
+            <label class="check-row"><input id="channelEnabled" type="checkbox"><span>Show WhatsApp channel prompt on login</span></label>
+            <div class="field"><label>Modal Title</label><input id="channelTitle" type="text" class="input" placeholder="Follow FlowbyAura on WhatsApp"></div>
+            <div class="field"><label>Channel URL</label><input id="channelLink" type="url" class="input" placeholder="https://whatsapp.com/channel/..."></div>
+            <button type="submit" class="btn primary sm">Save Channel Settings</button>
+          </form>
+
+          <form id="adminPasswordForm" class="panel">
+            <h3>Admin Security</h3>
+            <p class="muted sm-text" style="margin-bottom:14px">Change the password for your active administrator account.</p>
+            <div class="field"><label>Current Password</label><input id="curAdminPass" type="password" required class="input"></div>
+            <div class="field"><label>New Password (min 6 chars)</label><input id="newAdminPass" type="password" required minlength="6" class="input"></div>
+            <button type="submit" class="btn primary sm">Update Admin Password</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT USER -->
+  <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="userModalTitle">Create User</h3>
+        <button class="icon-close" data-close-modal="userModal" type="button">&times;</button>
+      </div>
+      <form id="userModalForm">
+        <input id="umUserId" type="hidden">
+        <div class="form-grid-2">
+          <div class="field"><label>Full Name</label><input id="umName" type="text" class="input" placeholder="Ali Raza"></div>
+          <div class="field"><label>Email Address *</label><input id="umEmail" type="email" required class="input" placeholder="member@example.com"></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label id="umPassLabel">Password *</label>
+            <div class="input-with-btn">
+              <input id="umPassword" type="text" class="input" placeholder="Min 6 characters">
+              <button id="umGenPassBtn" type="button" class="btn ghost xs">Generate</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Account Status</label>
+            <select id="umStatus" class="input">
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label>Credit Plan</label>
+            <select id="umPlan" class="input">
+              <option value="credits_45000">45K Plan (45,000 credits)</option>
+              <option value="credits_25000">25K Plan (25,000 credits)</option>
+              <option value="unlimited">Unlimited Plan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Custom Credit Balance (optional)</label>
+            <input id="umBalance" type="number" min="0" class="input" placeholder="Auto from plan">
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label>Validity (Days from now — 0 = Lifetime)</label>
+            <input id="umDays" type="number" min="0" max="3650" class="input" value="30">
+          </div>
+          <div class="field">
+            <label>Max Devices</label>
+            <input id="umMaxDevices" type="number" min="1" max="50" class="input" value="1">
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label>Assigned Cookie Session</label>
+            <select id="umAssignedSlot" class="input"></select>
+          </div>
+          <div class="field" id="umExtendWrap" style="display:none">
+            <label>Quick Extend Validity</label>
+            <div class="quick-extend">
+              <button type="button" class="btn ghost xs" data-extend="7">+7d</button>
+              <button type="button" class="btn ghost xs" data-extend="30">+30d</button>
+              <button type="button" class="btn ghost xs" data-extend="90">+90d</button>
+            </div>
+          </div>
+        </div>
+        <div class="field"><label>Admin Notes</label><textarea id="umNotes" rows="2" class="input textarea" placeholder="WhatsApp number, invoice ID, etc."></textarea></div>
+        <div class="modal-foot">
+          <button type="button" class="btn ghost sm" data-close-modal="userModal">Cancel</button>
+          <button type="submit" class="btn primary sm">Save User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADJUST CREDITS & LEDGER -->
+  <div id="creditsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Manage User Credits</h3>
+        <button class="icon-close" data-close-modal="creditsModal" type="button">&times;</button>
+      </div>
+      <div id="cmUserSummary" class="summary-banner"></div>
+      <form id="creditsAdjustForm">
+        <input id="cmUserId" type="hidden">
+        <div class="form-grid-2">
+          <div class="field"><label>Adjust Credits (+ add / - deduct)</label><input id="cmDelta" type="number" class="input" placeholder="e.g. 5000 or -500"></div>
+          <div class="field"><label>Reason / Note</label><input id="cmNote" type="text" class="input" placeholder="Top-up payment"></div>
+        </div>
+        <div class="modal-actions-row">
+          <button type="submit" class="btn primary sm">Apply Credit Adjustment</button>
+          <button id="cmResetPlanBtn" type="button" class="btn ghost sm">Reset to Plan Allowance</button>
+        </div>
+      </form>
+      <h4 style="margin:16px 0 8px;font-size:13px;color:var(--muted)">Recent User Ledger</h4>
+      <div id="cmLedgerList" class="mini-ledger"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEVICES & SESSIONS -->
+  <div id="devicesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Devices &amp; Active Tokens</h3>
+        <button class="icon-close" data-close-modal="devicesModal" type="button">&times;</button>
+      </div>
+      <div id="dmUserSummary" class="summary-banner"></div>
+      <div class="modal-actions-row" style="margin-bottom:12px">
+        <button id="dmResetAllBtn" type="button" class="btn danger sm">Reset All Bound Devices</button>
+        <button id="dmRevokeAllBtn" type="button" class="btn ghost sm">Force Sign Out (Revoke Tokens)</button>
+      </div>
+      <h4 style="margin:12px 0 6px;font-size:13px;color:var(--muted)">Bound Devices</h4>
+      <div id="dmDeviceList" class="mini-ledger"></div>
+      <h4 style="margin:14px 0 6px;font-size:13px;color:var(--muted)">Active Login Sessions</h4>
+      <div id="dmSessionList" class="mini-ledger"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: COOKIE SESSION -->
+  <div id="cookieModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3 id="cookieModalTitle">Add Cookie Session</h3>
+        <button class="icon-close" data-close-modal="cookieModal" type="button">&times;</button>
+      </div>
+      <form id="cookieModalForm">
+        <input id="ckId" type="hidden">
+        <div class="form-grid-2">
+          <div class="field"><label>Session Name *</label><input id="ckName" type="text" required class="input" placeholder="Flow Ultra Server 1"></div>
+          <div class="field">
+            <label>Status</label>
+            <select id="ckStatus" class="input">
+              <option value="active">Active</option>
+              <option value="disabled">Disabled</option>
+              <option value="expired">Expired</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label>Google Flow Cookies JSON</label>
+            <button id="ckValidateBtn" type="button" class="btn ghost xs">Validate JSON</button>
+          </div>
+          <textarea id="ckJson" rows="8" class="input textarea mono" placeholder='[{"name":"SID","value":"...","domain":".google.com","path":"/","secure":false,"httpOnly":false}]'></textarea>
+          <p id="ckValidationMsg" class="muted sm-text" style="margin-top:6px"></p>
+        </div>
+        <div class="field"><label>Notes</label><input id="ckNotes" type="text" class="input" placeholder="Account email / notes"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn ghost sm" data-close-modal="cookieModal">Cancel</button>
+          <button type="submit" class="btn primary sm">Save Cookie Session</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

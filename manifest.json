@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "FlowbyAura",
+  "short_name": "FlowbyAura",
+  "version": "3.4.31",
+  "minimum_chrome_version": "119",
+  "description": "Your FlowbyAura membership for Google Flow. Create Veo videos with your Aura credits.",
+  "permissions": [
+    "cookies",
+    "storage",
+    "alarms",
+    "tabs",
+    "scripting",
+    "browsingData",
+    "webNavigation",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess",
+    "proxy",
+    "webRequest",
+    "webRequestAuthProvider"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "https://flowbyrizi.site/*",
+    "https://*.flowbyrizi.site/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "*://*.google.com/*",
+    "*://labs.google/*",
+    "*://*.labs.google/*",
+    "https://aisandbox-pa.googleapis.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://flow.google.com/*", "https://labs.google/*", "https://*.labs.google/*"],
+      "js": ["anti-inspect.js", "video-routing.js", "generation-observer.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://flowbyrizi.site/*", "https://*.flowbyrizi.site/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["portal-bridge.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://flow.google.com/*", "https://labs.google/*", "https://*.labs.google/*"],
+      "js": ["credits-core.js", "omni-lite.js", "agent-blocker.js", "flow-credits.js", "flow-brand.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://flow.google.com/*", "https://labs.google/*", "https://*.labs.google/*"],
+      "js": ["flow-controls.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["logo.png"],
+      "matches": ["https://flow.google.com/*", "https://labs.google/*", "https://*.labs.google/*"],
+      "use_dynamic_url": false
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "FlowbyAura",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
+  },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlowbyAura</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="shell">
+    <div class="aurora a1" aria-hidden="true"></div>
+    <div class="aurora a2" aria-hidden="true"></div>
+
+    <header class="top reveal" style="--d:0">
+      <div class="brand">
+        <span class="logo-ring"><img src="logo.png" alt=""></span>
+        <div>
+          <h1>Flow<span>byAura</span></h1>
+          <p id="tagline">Premium Google Flow</p>
+        </div>
+      </div>
+      <span id="statusChip" class="chip wait" aria-live="polite"><i></i><span id="statusChipText">Checking</span></span>
+    </header>
+
+    <!-- Signed-in view -->
+    <section id="memberView" class="view hidden">
+      <div class="profile reveal" style="--d:1">
+        <div class="avatar">
+          <span class="avatar-ring"></span>
+          <img src="logo.png" alt="">
+          <i id="presence" class="presence"></i>
+        </div>
+        <div class="who">
+          <strong id="memberName"><span class="sk w70"></span></strong>
+          <span id="memberEmail"><span class="sk w90"></span></span>
+        </div>
+        <span id="planBadge" class="badge"><svg class="ico-crown" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></svg><b id="planBadgeText"><span class="sk" style="width:46px;height:10px"></span></b></span>
+      </div>
+
+      <div id="creditsCard" class="credits reveal" style="--d:2">
+        <div class="credits-head">
+          <span class="label"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>Aura credits</span>
+          <button id="plansButton" class="link" type="button">Get more <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="balance">
+          <strong id="creditBalance"><span class="sk w50 tall"></span></strong>
+          <small id="creditTotal"></small>
+        </div>
+        <div class="meter"><i id="creditMeter" style="width:0%"></i></div>
+        <p id="lowNote" class="low-note hidden">Running low — top up to keep creating.</p>
+        <div class="stats">
+          <div>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <span>Membership</span><b id="daysLeft"><span class="sk w60"></span></b>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3"/></svg>
+            <span>Per video</span><b id="perVideo"><span class="sk w60"></span></b>
+          </div>
+        </div>
+      </div>
+
+      <div id="serverRow" class="server hidden reveal" style="--d:3">
+        <label for="slotSelect">Session</label>
+        <select id="slotSelect"></select>
+      </div>
+
+      <button id="openFlowButton" class="cta reveal" style="--d:3" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span>Open Google Flow</span>
+      </button>
+      <div class="actions reveal" style="--d:4">
+        <button id="reinjectButton" class="ghost" type="button" title="Refresh & Re-inject">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>Refresh</span>
+        </button>
+        <button id="signOutButton" class="ghost" type="button" title="Sign Out">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Signed-out view (Direct Login Form) -->
+    <section id="signedOutView" class="view hidden">
+      <div class="empty reveal" style="--d:1">
+        <h2>Sign in to FlowbyAura</h2>
+        <p>Unlock Google Flow with your active plan.</p>
+      </div>
+
+      <form id="loginForm" class="login-form reveal" style="--d:2" autocomplete="off">
+        <div class="form-field">
+          <label for="userEmailInput">User Email</label>
+          <input id="userEmailInput" type="email" class="form-input" placeholder="user@example.com" required autocomplete="username">
+        </div>
+
+        <div class="form-field">
+          <label for="userPasswordInput">Password</label>
+          <input id="userPasswordInput" type="password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+
+        <button id="userLoginBtn" type="submit" class="cta">
+          <span>Sign In to Extension</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+
+        <p id="loginStatus" class="status-msg hidden" role="status"></p>
+      </form>
+
+      <button id="openPortalButton" class="ghost wide reveal" style="--d:3" type="button">Sign in via Web Portal</button>
+    </section>
+
+    <!-- WhatsApp Channel Prompt Modal -->
+    <div id="channelModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div id="channelTitle" class="modal-title">Follow FlowbyAura on WhatsApp</div>
+        <div class="modal-text">Join our official channel for announcements, updates, and releases.</div>
+        <button id="channelFollowBtn" type="button" class="cta" style="margin-top:0">Follow on WhatsApp</button>
+        <button id="channelSkipBtn" type="button" class="ghost wide" style="margin-top:8px">Skip &amp; Continue</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Advanced Server Settings -->
+    <details id="serverDetails" class="server-config reveal" style="--d:5">
+      <summary>⚙ Advanced Server Settings</summary>
+      <div class="server-config-body">
+        <label for="serverUrlInput" style="font-size:11px;color:var(--muted)">Server / Database URL:</label>
+        <input id="serverUrlInput" type="url" class="form-input" style="height:34px;font-size:12px" placeholder="https://flowbyrizi.site">
+        <button id="saveServerBtn" type="button" class="ghost" style="height:32px;font-size:12px">Save Server URL</button>
+        <p id="serverStatus" class="status-msg hidden" role="status"></p>
+        <small>Connects to the site database with automatic Zero-Store cookie injection.</small>
+      </div>
+    </details>
+
+    <p id="statusText" class="note reveal" style="--d:6" aria-live="polite">Checking your account…</p>
+    <footer class="reveal" style="--d:6"><span>FlowbyAura</span><span class="sep">•</span><span id="version"></span></footer>
+  </div>
+  <script src="credits-core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

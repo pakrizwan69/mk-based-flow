@@ -1,0 +1,115 @@
+'use strict';
+
+const http = require('node:http');
+const path = require('node:path');
+const { getConfig } = require('./config');
+const { initDatabase } = require('./db');
+const { HttpError, applyCors, sendJson, sendHtml, serveStaticFile } = require('./http');
+const { handleExtensionApi } = require('./routes/extensionApi');
+const { handleAdminApi } = require('./routes/adminApi');
+const { handlePortalRoutes } = require('./routes/portalRoutes');
+
+function createApp(configOverrides = {}) {
+  const config = getConfig(configOverrides);
+  const db = initDatabase(config);
+  const adminPublicDir = path.join(config.serverRoot, 'public', 'admin');
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      applyCors(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = url.pathname;
+
+      if (req.method === 'GET' && pathname === '/health') {
+        sendJson(res, 200, { ok: true, service: 'flowbyaura-server', timestamp: new Date().toISOString() });
+        return;
+      }
+
+      if (await handleExtensionApi({ req, res, pathname, url, db, config })) return;
+      if (await handleAdminApi({ req, res, pathname, url, db, config })) return;
+      if (await handlePortalRoutes({ req, res, pathname, url, db, config })) return;
+
+      // Root redirect to Admin Console
+      if (req.method === 'GET' && pathname === '/') {
+        res.writeHead(302, { Location: '/admin/' });
+        res.end();
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/admin') {
+        res.writeHead(302, { Location: '/admin/' });
+        res.end();
+        return;
+      }
+
+      // Admin static dashboard assets
+      if (req.method === 'GET' && pathname.startsWith('/admin/')) {
+        const rel = pathname.slice('/admin/'.length) || 'index.html';
+        if (serveStaticFile(res, rel, adminPublicDir)) return;
+        // SPA fallback inside /admin/
+        if (serveStaticFile(res, 'index.html', adminPublicDir)) return;
+      }
+
+      if (pathname.startsWith('/api/')) {
+        sendJson(res, 404, { success: false, error: `Unknown endpoint: ${pathname}` });
+        return;
+      }
+
+      sendHtml(res, 404, '<h1>404 - Not Found</h1><p><a href="/admin/">Go to Admin Console</a> | <a href="/portal/dashboard.php">Member Portal</a></p>');
+    } catch (err) {
+      if (err instanceof HttpError) {
+        sendJson(res, err.status, { success: false, error: err.message });
+        return;
+      }
+      console.error('[server] Unhandled error:', err);
+      sendJson(res, 500, { success: false, error: 'Internal server error.' });
+    }
+  });
+
+  return { server, db, config };
+}
+
+if (require.main === module) {
+  const { server, db, config } = createApp();
+  server.on('error', err => {
+    console.error(`[server] Failed to bind port ${config.port}:`, err.message);
+    try { db.close(); } catch { /* noop */ }
+    process.exit(1);
+  });
+
+  const onListen = () => {
+    const actualPort = server.address()?.port || config.port;
+    const displayHost = (!config.host || config.host === '0.0.0.0' || config.host === '::') ? 'localhost' : config.host;
+    console.log('');
+    console.log('==========================================================');
+    console.log('  FlowbyAura Management Server is running!');
+    console.log('==========================================================');
+    console.log(`  Admin Panel   : http://${displayHost}:${actualPort}/admin/`);
+    console.log(`  Member Portal : http://${displayHost}:${actualPort}/portal/dashboard.php`);
+    console.log(`  Extension URL : http://${displayHost}:${actualPort}`);
+    console.log(`  SQLite DB     : ${config.dbPath}`);
+    console.log(`  Bootstrap Admin Email : ${config.adminBootstrapEmail}`);
+    console.log('==========================================================');
+    console.log('');
+  };
+
+  if (config.host) server.listen(config.port, config.host, onListen);
+  else server.listen(config.port, onListen);
+
+  const shutdown = () => {
+    server.close(() => {
+      try { db.close(); } catch { /* noop */ }
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+module.exports = { createApp };
