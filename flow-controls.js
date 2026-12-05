@@ -566,3 +566,118 @@
 
   start();
 })();
+
+
+/*
+ * Hide Google Flow's native low-credits / "Add AI credits" banner so members
+ * only see Pakflow credits and are not prompted to buy Google AI credits.
+ */
+(function () {
+  "use strict";
+
+  const HIDE_ATTR = "data-pakflow-credit-banner-hidden";
+  const BANNER_RE = /YOU['\u2019]?RE\s+(?:RUNNING\s+LOW\s+ON|OUT\s+OF)\s+GOOGLE\s+FLOW\s+CREDITS|YOUR\s+CREDITS\s+WILL\s+RESET\s+MONTHLY|TOP\s+UP\s+TO\s+GET\s+MORE\s+NOW|\bADD\s+AI\s+CREDITS\b/i;
+  const HIDDEN = new WeakSet();
+  const perf = globalThis.FlowPerf;
+  let stopped = false;
+  let timer = null;
+
+  function norm(el) {
+    return String(el?.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function isVisible(el) {
+    if (!(el instanceof Element)) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const s = getComputedStyle(el);
+    return s.display !== "none" && s.visibility !== "hidden" && Number(s.opacity || 1) > 0;
+  }
+
+  function findBannerContainer(startEl) {
+    if (!(startEl instanceof Element)) return null;
+    if (startEl.closest("flow-by-mk-ui, #flowbymk-local-credits, #flowbymk-credit-notifications")) return null;
+    let cur = startEl;
+    let best = null;
+    for (let depth = 0; cur && depth < 10; depth++, cur = cur.parentElement) {
+      if (cur === document.body || cur === document.documentElement || cur.tagName === "MAIN") break;
+      if (cur.querySelector("textarea, [contenteditable='true']")) break;
+      const t = norm(cur);
+      if (!t || t.length > 340) break;
+      const r = cur.getBoundingClientRect();
+      if (r.height > 180) break;
+      if (BANNER_RE.test(t) && r.height >= 32 && r.width >= 160) {
+        best = cur;
+      }
+    }
+    return best;
+  }
+
+  function hideBanner(el) {
+    if (!(el instanceof Element) || HIDDEN.has(el)) return;
+    HIDDEN.add(el);
+    el.setAttribute(HIDE_ATTR, "true");
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("display", "none", "important");
+    el.style.setProperty("visibility", "hidden", "important");
+    el.style.setProperty("pointer-events", "none", "important");
+  }
+
+  function scanCreditBanners() {
+    if (stopped || !document.body) return;
+    const roots = perf ? perf.roots() : [document];
+    const toHide = new Set();
+
+    for (const root of roots) {
+      const candidates = perf
+        ? perf.textMatches(t => BANNER_RE.test(t), { root: root === document ? document.body : root, limit: 25, maxLen: 260 })
+        : root.querySelectorAll("div, section, aside, p, span, a, button");
+
+      for (const el of candidates) {
+        const raw = el.textContent;
+        if (!raw || raw.length > 260 || !BANNER_RE.test(raw)) continue;
+        if (el.closest("[" + HIDE_ATTR + "]") || !isVisible(el)) continue;
+        const txt = norm(el);
+        if (!txt || txt.length > 260 || !BANNER_RE.test(txt)) continue;
+        const container = findBannerContainer(el);
+        if (container) toHide.add(container);
+      }
+    }
+
+    for (const banner of toHide) hideBanner(banner);
+  }
+
+  const runScan = perf ? perf.throttle(() => scanCreditBanners(), 250, { idle: false }) : null;
+  function schedule() {
+    if (stopped) return;
+    if (runScan) { runScan(); return; }
+    if (timer !== null) return;
+    timer = window.setTimeout(() => {
+      timer = null;
+      scanCreditBanners();
+    }, 50);
+  }
+
+  const observer = new MutationObserver(schedule);
+  function start() {
+    if (!document.body) {
+      window.setTimeout(start, 25);
+      return;
+    }
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    schedule();
+  }
+
+  const interval = perf ? perf.interval(schedule, 1500) : window.setInterval(schedule, 750);
+  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) return;
+    stopped = true;
+    if (timer !== null) window.clearTimeout(timer);
+    window.clearInterval(interval);
+    observer.disconnect();
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) schedule(); });
+
+  start();
+})();
