@@ -4,9 +4,9 @@
 
   const MODELS = Object.freeze([
     Object.freeze({ id: "omni_flash", label: "Omni 1.1 Flash", defaultCost: 12 }),
-    Object.freeze({ id: "veo_lite", label: "Veo 3.1 - Lite", defaultCost: 4 }),
-    Object.freeze({ id: "veo_fast", label: "Veo 3.1 - Fast", defaultCost: 10 }),
-    Object.freeze({ id: "veo_quality", label: "Veo 3.1 - Quality", defaultCost: 100 })
+    Object.freeze({ id: "veo_lite", label: "Veo 3.1 - Lite", defaultCost: 12 }),
+    Object.freeze({ id: "veo_fast", label: "Veo 3.1 - Fast", defaultCost: 12 }),
+    Object.freeze({ id: "veo_quality", label: "Veo 3.1 - Quality", defaultCost: 12 })
   ]);
   const DEFAULT_CONFIG = Object.freeze({
     modelCosts: Object.freeze(Object.fromEntries(MODELS.map(model => [model.id, model.defaultCost]))),

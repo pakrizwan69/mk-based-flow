@@ -112,6 +112,16 @@ function initDatabase(config) {
     }
   });
 
+  // Migrate legacy tiered defaults (12 / 4 / 10 / 100) to uniform 12 credits per video.
+  const existingTariffs = store.getSetting('tariffs', null);
+  const mc = existingTariffs && existingTariffs.modelCosts;
+  if (mc && mc.omni_flash === 12 && mc.veo_lite === 4 && mc.veo_fast === 10 && mc.veo_quality === 100) {
+    store.setSetting('tariffs', {
+      modelCosts: { omni_flash: 12, veo_lite: 12, veo_fast: 12, veo_quality: 12 },
+      downloadCosts: existingTariffs.downloadCosts || DEFAULT_TARIFFS.downloadCosts
+    });
+  }
+
   return store;
 }
 

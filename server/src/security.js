@@ -15,9 +15,9 @@ const PLAN_DEFAULTS = Object.freeze({
 const DEFAULT_TARIFFS = Object.freeze({
   modelCosts: {
     omni_flash: 12,
-    veo_lite: 4,
-    veo_fast: 10,
-    veo_quality: 100
+    veo_lite: 12,
+    veo_fast: 12,
+    veo_quality: 12
   },
   downloadCosts: {
     video4k: 50

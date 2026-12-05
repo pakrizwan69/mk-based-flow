@@ -258,6 +258,19 @@ test(`Full end-to-end admin + extension + portal integration (${dbDriver})`, asy
     assert.equal(credResp.json.balance, 45000);
     const normalizedCfg = FlowCreditsCore.normalizeConfig(credResp.json);
     assert.equal(normalizedCfg.modelCosts.omni_flash, 12);
+    assert.equal(normalizedCfg.modelCosts.veo_lite, 12);
+    assert.equal(normalizedCfg.modelCosts.veo_fast, 12);
+    assert.equal(normalizedCfg.modelCosts.veo_quality, 12);
+
+    // Every model deducts 12 credits per video
+    const liteCharge = await reqJson(baseUrl, '/api/extension/charge.php', {
+      method: 'POST',
+      headers: saraHeaders,
+      body: { chargeId: `flow:${sha256('op-lite-check')}`, model: 'veo_lite', outcome: 'completed' }
+    });
+    assert.equal(liteCharge.status, 200);
+    assert.equal(liteCharge.json.deducted, 12);
+    assert.equal(liteCharge.json.balance, 44988);
 
     const chargeId1 = `flow:${sha256('op-video-1')}`;
     const [c1a, c1b] = await Promise.all([
@@ -274,11 +287,11 @@ test(`Full end-to-end admin + extension + portal integration (${dbDriver})`, asy
     ]);
     assert.equal(c1a.status, 200);
     assert.equal(c1b.status, 200);
-    // Deducted only ONCE (12 credits -> 44988)
-    assert.equal(c1a.json.balance, 44988);
-    assert.equal(c1b.json.balance, 44988);
+    // Deducted only ONCE (12 credits -> 44976)
+    assert.equal(c1a.json.balance, 44976);
+    assert.equal(c1b.json.balance, 44976);
 
-    // 4K download charge (50 credits -> 44938)
+    // 4K download charge (50 credits -> 44926)
     const dlChargeId = `download4k:${sha256('dl-1')}`;
     const dlResp = await reqJson(baseUrl, '/api/extension/charge.php', {
       method: 'POST',
@@ -287,7 +300,7 @@ test(`Full end-to-end admin + extension + portal integration (${dbDriver})`, asy
     });
     assert.equal(dlResp.status, 200);
     assert.equal(dlResp.json.deducted, 50);
-    assert.equal(dlResp.json.balance, 44938);
+    assert.equal(dlResp.json.balance, 44926);
 
     // Legacy non-SHA256 charge IDs are rejected
     const badCharge = await reqJson(baseUrl, '/api/extension/charge.php', {
