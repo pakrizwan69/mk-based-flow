@@ -17,14 +17,14 @@ Or double-click `start-server.bat`.
 - **Admin Control Panel:** `https://flowbyrizi.site/admin/` *(Local: `http://localhost:4000/admin/`)*
 - **Member Web Portal:** `https://flowbyrizi.site/portal/dashboard.php` *(Local: `http://localhost:4000/portal/dashboard.php`)*
 - **Default Bootstrap Admin:**
-  - Email: `admin@flowbymk.local`
-  - Password: `Admin@12345`
-  > Change the admin password immediately in **Settings → Admin Security**, or create `config.json` from `config.example.json` (or set `ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars) before first boot.
+  - Email: `pakflow@gmail.com`
+  - Password: `admin@123`
+  > You can change the admin password anytime in **Settings → Admin Security**, or override via `config.json` / `ADMIN_EMAIL` & `ADMIN_PASSWORD` env vars.
 
 To reset an admin password from the terminal:
 
 ```powershell
-node src/reset-admin.js admin@flowbymk.local NewStrongPass123!
+node src/reset-admin.js pakflow@gmail.com NewStrongPass123!
 ```
 
 ## Connecting the FlowbyAura Extension

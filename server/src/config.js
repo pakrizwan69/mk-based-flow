@@ -33,9 +33,9 @@ function getConfig(overrides = {}) {
     port,
     publicUrl: String(overrides.publicUrl || process.env.PUBLIC_URL || fileCfg.publicUrl || 'https://flowbyrizi.site').replace(/\/+$/, ''),
     tokenTtlDays: Number(overrides.tokenTtlDays || process.env.TOKEN_TTL_DAYS || fileCfg.tokenTtlDays || 30),
-    adminBootstrapEmail: String(overrides.adminEmail || process.env.ADMIN_EMAIL || fileCfg.adminEmail || 'admin@flowbymk.local').trim().toLowerCase(),
-    adminBootstrapPassword: String(overrides.adminPassword || process.env.ADMIN_PASSWORD || fileCfg.adminPassword || 'Admin@12345'),
-    adminBootstrapName: String(overrides.adminName || process.env.ADMIN_NAME || fileCfg.adminName || 'MK Administrator')
+    adminBootstrapEmail: String(overrides.adminEmail || process.env.ADMIN_EMAIL || fileCfg.adminEmail || 'pakflow@gmail.com').trim().toLowerCase(),
+    adminBootstrapPassword: String(overrides.adminPassword || process.env.ADMIN_PASSWORD || fileCfg.adminPassword || 'admin@123'),
+    adminBootstrapName: String(overrides.adminName || process.env.ADMIN_NAME || fileCfg.adminName || 'FlowbyAura Admin')
   };
 }
 

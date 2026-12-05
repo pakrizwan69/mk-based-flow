@@ -3,6 +3,6 @@
   "port": 4000,
   "publicUrl": "https://flowbyrizi.site",
   "tokenTtlDays": 30,
-  "adminEmail": "admin@flowbymk.local",
-  "adminPassword": "ChangeThisAdminPassword123!"
+  "adminEmail": "pakflow@gmail.com",
+  "adminPassword": "admin@123"
 }
