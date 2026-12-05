@@ -250,7 +250,7 @@
       if (pendingVideos.has(data.requestId) || [...pendingVideos.values()].filter(job => !job.outputs.size || [...job.outputs.values()].some(output => !output.done)).length >= 100) return;
       const hasVisibleSelection = selectedOverride || snapshot?.selectedModel || pageRoots().some(root => root.querySelector('[data-flowbymk-display-model]'));
       const model = hasVisibleSelection ? Promise.resolve(displayModel().id) : initialModel;
-      const registration = model.then(id => chrome.runtime.sendMessage({ type: "REGISTER_GENERATION", requestId: data.requestId, model: id }))
+      const registration = model.then(id => billingMessage({ type: "REGISTER_GENERATION", requestId: data.requestId, model: id }))
         .catch(error => ({ success: false, error: error.message }));
       pendingVideos.set(data.requestId, { registration, outputs: new Map(), at: Date.now() });
       return;
@@ -268,7 +268,7 @@
     if (data.phase === 'tracked' && typeof data.operationId === 'string') {
       const output = job.outputs.get(data.operationId) || {};
       output.binding = (output.binding || job.registration).then(result => result?.success
-        ? chrome.runtime.sendMessage({ type: 'BIND_GENERATION', requestId: data.requestId,
+        ? billingMessage({ type: 'BIND_GENERATION', requestId: data.requestId,
           operationId: data.operationId, aliases: data.aliases }) : result)
         .catch(error => ({ success: false, error: error.message }));
       job.outputs.set(data.operationId, output);

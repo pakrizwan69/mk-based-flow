@@ -18,51 +18,90 @@
   const backlog = [];
   let bridgeReady = false;
   const MAX_PENDING = 100, TTL = 2 * 60 * 60 * 1000;
-  const API = /\/video:(batchAsyncGenerateVideo[A-Za-z]*|batchCheckAsyncVideoGenerationStatus)\/?$/;
-  const BATCH_PATH = /\/_\/AiSandboxAngularFrontend\/data\/batchexecute\/?$/;
+  const NON_VIDEO_RPC = new Set(["ogiZ0b", "maseQ", "SPrCad", "jHPbke"]);
+  const VIDEO_MODEL_WIRE_RE = /\b(?:veo_3[0-9a-z_]*|abra_[tir]2v[0-9a-z_]*|macaron_cookie_[0-9a-z_]+|omni_flash_[tir]2v[0-9a-z_]*)\b/i;
+  const API = /\/(?:video|flow):?(batchAsyncGenerateVideo[A-Za-z]*|generateVideo[A-Za-z]*|asyncGenerateVideo[A-Za-z]*|batchCheckAsyncVideoGenerationStatus[A-Za-z]*)\/?$/;
+  const BATCH_PATH = /\/_\/AiSandboxAngularFrontend\/data\/batchexecute(?:[;/].*)?$/;
   function validId(value) { return typeof value === "string" && /^[a-zA-Z0-9_:./-]{8,240}$/.test(value) ? value : ""; }
+  function isFlowApiHost(url) {
+    return url.origin === location.origin ||
+      url.hostname === "aisandbox-pa.googleapis.com" ||
+      url.hostname.endsWith(".aisandbox-pa.googleapis.com") ||
+      url.hostname.endsWith("-aisandbox-pa.googleapis.com");
+  }
+  function clearJobTimer(job) {
+    if (job?.terminalTimer) { clearTimeout(job.terminalTimer); job.terminalTimer = null; }
+  }
   function notify(phase, requestId, operationId, extra = {}) {
     const message = { channel: CHANNEL, phase, requestId, ...(operationId ? { operationId } : {}), ...extra };
     if (!bridgeReady) { backlog.push(message); if (backlog.length > 600) backlog.shift(); }
     window.postMessage(message, location.origin);
   }
-  function bodyRpcIds(body) {
-    const encoded = typeof body === "string" ? new URLSearchParams(body).get("f.req") :
+  function decodeBodyString(body) {
+    if (typeof body === "string") return body;
+    if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
+      try { return new TextDecoder().decode(body); } catch (_) { return null; }
+    }
+    return null;
+  }
+  function analyzeBatchBody(body) {
+    const textBody = decodeBodyString(body);
+    const encoded = textBody != null ? new URLSearchParams(textBody).get("f.req") :
       body instanceof URLSearchParams || body instanceof FormData ? body.get("f.req") : null;
-    if (typeof encoded !== "string") return [];
+    if (typeof encoded !== "string") return { rpcIds: [], dynamicGenRpcs: new Set() };
     try {
       const groups = JSON.parse(encoded);
-      if (!Array.isArray(groups)) return [];
-      return [...new Set(groups.flatMap(group => Array.isArray(group) ? group : [])
-        .map(entry => Array.isArray(entry) ? entry[0] : null)
-        .filter(id => GENERATE_RPC.has(id) || POLL_RPC.has(id)))];
-    } catch (_) { return []; }
+      if (!Array.isArray(groups)) return { rpcIds: [], dynamicGenRpcs: new Set() };
+      const rpcIds = [];
+      const dynamicGenRpcs = new Set();
+      for (const group of groups) {
+        for (const entry of Array.isArray(group) ? group : []) {
+          if (!Array.isArray(entry) || typeof entry[0] !== "string") continue;
+          const rpc = entry[0];
+          if (GENERATE_RPC.has(rpc) || POLL_RPC.has(rpc)) {
+            rpcIds.push(rpc);
+          } else if (!NON_VIDEO_RPC.has(rpc) && typeof entry[1] === "string" &&
+              VIDEO_MODEL_WIRE_RE.test(entry[1]) && !/(?:upscale|upsample)/i.test(entry[1])) {
+            rpcIds.push(rpc);
+            dynamicGenRpcs.add(rpc);
+          }
+        }
+      }
+      return { rpcIds: [...new Set(rpcIds)], dynamicGenRpcs };
+    } catch (_) { return { rpcIds: [], dynamicGenRpcs: new Set() }; }
   }
   function needsRequestBody(input, init) {
-    if (typeof Request !== "function" || !(input instanceof Request) || init?.body != null) return false;
+    if (typeof Request !== "function" || !(input instanceof Request) || init?.body != null || input.bodyUsed) return false;
     try {
       const url = new URL(input.url);
-      return url.origin === location.origin && BATCH_PATH.test(url.pathname) &&
+      return url.protocol === "https:" && isFlowApiHost(url) &&
+        (BATCH_PATH.test(url.pathname) || url.hostname.includes("aisandbox-pa.googleapis.com")) &&
         String(init?.method || input.method).toUpperCase() === "POST";
     } catch (_) { return false; }
   }
   function endpoint(input, init, body = init?.body) {
     try {
       const url = new URL(typeof input === "string" || input instanceof URL ? String(input) : input.url, location.href);
-      if (url.protocol !== "https:" || (url.hostname !== "aisandbox-pa.googleapis.com" && url.origin !== location.origin)) return null;
+      if (url.protocol !== "https:" || !isFlowApiHost(url)) return null;
       const method = String(init?.method || input?.method || "GET").toUpperCase();
       if (method === "GET" && /\/media\/[^/]+\/?$/.test(url.pathname))
         return { kind: "media", mediaId: validId(decodeURIComponent(url.pathname.split("/").filter(Boolean).pop())), generation: false };
       if (method !== "POST") return null;
       if (url.origin === location.origin && BATCH_PATH.test(url.pathname)) {
-        const rpcIds = (url.searchParams.get("rpcids") || "").split(",");
-        if (!rpcIds.some(id => GENERATE_RPC.has(id) || POLL_RPC.has(id))) rpcIds.push(...bodyRpcIds(body));
-        return rpcIds.some(id => GENERATE_RPC.has(id) || POLL_RPC.has(id))
-          ? { kind: "rpc", rpcIds, generation: rpcIds.some(id => GENERATE_RPC.has(id)) } : null;
+        const queryIds = (url.searchParams.get("rpcids") || "").split(",").filter(Boolean);
+        const bodyAnalysis = analyzeBatchBody(body);
+        const rpcIds = [...new Set([...queryIds, ...bodyAnalysis.rpcIds])];
+        const dynamicGenRpcs = bodyAnalysis.dynamicGenRpcs;
+        const tracked = rpcIds.some(id => GENERATE_RPC.has(id) || POLL_RPC.has(id) || dynamicGenRpcs.has(id));
+        return tracked
+          ? {
+            kind: "rpc", rpcIds, dynamicGenRpcs,
+            generation: rpcIds.some(id => GENERATE_RPC.has(id) || dynamicGenRpcs.has(id))
+          } : null;
       }
       const match = url.pathname.match(API);
       return match && !/upscale|upsample|extend|edit/i.test(match[1])
-        ? { kind: "rest", generation: match[1].startsWith("batchAsyncGenerateVideo") } : null;
+        ? { kind: "rest", generation: /GenerateVideo/i.test(match[1]) && !/Check/i.test(match[1]) } : null;
     } catch (_) { return null; }
   }
   function unwrap(payload) {
@@ -93,7 +132,7 @@
     catch (_) { return false; }
   }
   function prune() {
-    for (const [id, job] of pending) if (Date.now() - job.at > TTL) pending.delete(id);
+    for (const [id, job] of pending) if (Date.now() - job.at > TTL) { clearJobTimer(job); pending.delete(id); }
     for (const [id, result] of earlyResults) if (Date.now() - result.at > 30000) earlyResults.delete(id);
     for (const [id, at] of finishedIds) if (Date.now() - at > TTL) finishedIds.delete(id);
     while (finishedIds.size > 2000) finishedIds.delete(finishedIds.keys().next().value);
@@ -115,6 +154,7 @@
     if (!validId(id) || (!failed(entry) && !completed(entry))) return;
     const job = pending.get(id);
     if (!job) { earlyResults.set(id, { entry, at: Date.now() }); return; }
+    clearJobTimer(job);
     for (const [alias, other] of pending) if (other === job) { pending.delete(alias); earlyResults.delete(alias); finishedIds.set(alias, Date.now()); }
     notify(failed(entry) ? "failed" : "completed", job.requestId, job.id);
   }
@@ -181,6 +221,17 @@
     if (!Array.isArray(value)) return;
     visit(value); for (const item of value) walkArrays(item, visit);
   }
+  function hasOperationComplaint(record) {
+    const detail = Array.isArray(record) ? record[5] : null;
+    const block = Array.isArray(detail) && detail.length > 8 ? detail[8] : null;
+    return Array.isArray(block) && block[0] === 4;
+  }
+  function hasFailureText(value) {
+    if (typeof value === "string") return /\b(?:FAILED|FAILURE|REJECTED|CANCELLED|CANCELED|VIOLAT(?:ION|ED)|UNSAFE|PROHIBITED|POLICY)\b/i.test(value);
+    if (Array.isArray(value)) return value.some(hasFailureText);
+    if (value && typeof value === "object") return Object.values(value).some(hasFailureText);
+    return false;
+  }
   function inspectRpc(text, info, starts) {
     prune(); const seen = new Set();
     for (const { rpc, payload } of rpcEnvelopes(text)) {
@@ -190,55 +241,104 @@
       if (!payload) { if (requestId) notify("failed", requestId); continue; }
       if (!Array.isArray(payload)) { inspectRest(payload, { kind: "rest", generation: Boolean(requestId) }, requestId); continue; }
       if (requestId) {
-        // YhhmEf: slot 3 holds media/workflow records. Frame/ref RPCs: slot 2
-        // holds operation records; their third UUID is a scene, not the media.
-        const records = payload[rpc === "YhhmEf" ? 3 : 2]; let found = false;
+        const isTextOrDynamic = rpc === "YhhmEf" || Boolean(info.dynamicGenRpcs?.has(rpc));
+        let records = payload[isTextOrDynamic ? 3 : 2];
+        if (!Array.isArray(records) || !records.some(r => Array.isArray(r) && (validId(r[0]) || validId(r[2])))) {
+          const alt = payload[isTextOrDynamic ? 2 : 3];
+          if (Array.isArray(alt) && alt.some(r => Array.isArray(r) && (validId(r[0]) || validId(r[2])))) records = alt;
+        }
+        let found = false;
         for (const record of Array.isArray(records) ? records : []) {
-          if (!Array.isArray(record) || !validId(record[0])) continue;
-          const id = rpc === "YhhmEf" ? validId(record[2]) || record[0] : record[0];
-          const job = track(id, requestId, rpc === "YhhmEf" ? [record[0]] : []);
+          if (!Array.isArray(record)) continue;
+          const id0 = validId(record[0]);
+          const id2 = validId(record[2]);
+          if (!id0 && !id2) continue;
+          const id = isTextOrDynamic ? (id2 || id0) : (id0 || id2);
+          const aliases = isTextOrDynamic ? [id0, id2].filter(validId) : (id0 ? [] : [id2]);
+          const job = track(id, requestId, aliases);
           found ||= Boolean(job); reconcile(job);
-          // Submit's CAE means accepted; it is not rendered-video evidence.
         }
         if (!found) notify("failed", requestId);
       } else if (rpc === 'jwpduf') {
         walkArrays(payload, record => {
           const job = pending.get(record[0]);
-          if (job && record[3] === 'CAE') job.terminal = true;
+          if (!job) return;
+          const st = String(record[3] || "").toUpperCase();
+          if (/FAIL|ERROR|CANCEL|REJECT/.test(st)) {
+            finish(job.id, { status: 'FAILED' });
+            return;
+          }
+          if (st === 'CAE' || /^(?:SUCCEEDED|SUCCESS|COMPLETED|DONE)$/.test(st)) {
+            job.terminal = true;
+            if (job.listingDoneMediaId) {
+              finish(job.listingDoneMediaId, { status: 'COMPLETED' });
+              return;
+            }
+            if (!hasOperationComplaint(record) && !hasFailureText(record[5]) && !job.terminalTimer) {
+              // Give Zzl0ze / as29s / <video> 2.5s to resolve canonical mediaId first;
+              // if the Flow UI only rendered a static placeholder tile without
+              // re-fetching Zzl0ze/as29s, complete cleanly once CAE is confirmed.
+              job.terminalTimer = setTimeout(() => {
+                job.terminalTimer = null;
+                if (pending.has(job.id)) finish(job.id, { status: 'COMPLETED' });
+              }, 2500);
+            }
+          }
         });
       } else if (rpc === "Zzl0ze") {
         walkArrays(payload, record => {
           if (!Array.isArray(record[3])) return;
-          // The outer ID is often an asset ID. The generation operation is
-          // stored at detail[5], so matching record[0] alone loses completion.
-          const job = pending.get(record[0]) || pending.get(record[3][5]);
+          // The outer ID is often an asset ID, detail[5] is opId, detail[4] is mediaId.
+          const job = pending.get(record[0]) || pending.get(record[3][5]) || pending.get(record[3][4]);
           if (!job) return;
+          if (failed(record) || failed(record[3]) || hasFailureText(record[3][8])) {
+            finish(job.id, { status: 'FAILED' });
+            return;
+          }
           const mediaId = validId(record[3][4]);
           if (mediaId) {
             track(job.id, job.requestId, [mediaId]); reconcile(job);
-            if (job.terminal && record[3][2] === true && record[3][6] === true) finish(mediaId, { status: 'COMPLETED' });
+            const isVideo = record[3][2] === true;
+            const isDone = record[3][6] === true || record[3][6] === 1;
+            if (isVideo && isDone) {
+              job.listingDoneMediaId = mediaId;
+              finish(mediaId, { status: 'COMPLETED' });
+            }
           }
         });
       } else if (rpc === "as29s") {
         walkArrays(payload, record => {
+          let matchedId = '';
+          let hasVideoUrl = false;
           for (const value of record) {
-            if (typeof value !== "string" || !value.startsWith("https://")) continue;
+            if (typeof value !== "string") continue;
+            if (!matchedId) {
+              const cand = validId(value);
+              if (cand && pending.has(cand)) matchedId = cand;
+            }
+            if (!value.startsWith("https://")) continue;
             try {
               const url = new URL(value);
-              if (url.hostname !== "flow-content.google" || !url.pathname.startsWith("/video/")) continue;
-              finish(validId(decodeURIComponent(url.pathname.slice(7).split("/")[0])), { status: "COMPLETED" });
+              if (url.hostname === "flow-content.google" && url.pathname.startsWith("/video/")) {
+                finish(validId(decodeURIComponent(url.pathname.slice(7).split("/")[0])), { status: "COMPLETED" });
+              } else if ((url.hostname.endsWith("googleapis.com") || url.hostname.endsWith("googleusercontent.com")) &&
+                  !/\/image\//i.test(url.pathname) && /(\/video\/|\.mp4\b|video[%_/-])/i.test(value)) {
+                hasVideoUrl = true;
+              }
             } catch (_) {}
           }
+          if (hasVideoUrl && matchedId && pending.has(matchedId)) finish(matchedId, { status: "COMPLETED" });
         });
       }
-      // Operation CAE/complaint codes alone never prove a rendered video.
     }
     for (const [rpc, id] of starts) if (!seen.has(rpc)) notify("failed", id);
   }
   function begin(info) {
     const starts = new Map();
     if (!info?.generation) return starts;
-    for (const rpc of info.kind === "rpc" ? info.rpcIds.filter(id => GENERATE_RPC.has(id)) : ["rest"]) {
+    for (const rpc of info.kind === "rpc"
+      ? info.rpcIds.filter(id => GENERATE_RPC.has(id) || info.dynamicGenRpcs?.has(id))
+      : ["rest"]) {
       if (starts.has(rpc)) continue;
       const id = "request:" + crypto.randomUUID(); starts.set(rpc, id); notify("started", id);
     }
@@ -266,16 +366,27 @@
 
   // Correlate playable video elements only with IDs returned by this tab's
   // new submissions. Project history and unrelated videos cannot be billed.
+  function collectDomVideos() {
+    const videos = [];
+    const roots = [document];
+    for (let i = 0; i < roots.length; i++) {
+      for (const el of roots[i].querySelectorAll('*')) {
+        if (el.tagName === 'VIDEO') videos.push(el);
+        if (el.shadowRoot) roots.push(el.shadowRoot);
+      }
+    }
+    return videos;
+  }
   function checkRenderedVideos() {
     if (!pending.size) return;
-    for (const video of document.querySelectorAll('video')) {
-      if (video.readyState < 2) continue;
+    for (const video of collectDomVideos()) {
+      if (video.readyState < 1) continue;
       let id = '';
       try {
         const url = new URL(video.currentSrc || video.src || video.querySelector('source')?.src);
         if (url.hostname === 'flow-content.google' && url.pathname.startsWith('/video/')) id = validId(decodeURIComponent(url.pathname.slice(7).split('/')[0]));
       } catch (_) {}
-      if (!pending.has(id)) {
+      if (!pending.has(id) && (video.currentSrc || video.src)) {
         for (let node = video, depth = 0; node && depth < 5; node = node.parentElement, depth++) {
           const candidate = node.getAttribute('data-media-id') || node.getAttribute('data-operation-id');
           if (pending.has(candidate)) { id = candidate; break; }
@@ -315,8 +426,11 @@
         return task;
       };
       const info = endpoint(input, init);
-      if (!info && needsRequestBody(input, init))
-        return input.clone().text().then(body => send(endpoint(input, init, body)));
+      if (!info && needsRequestBody(input, init)) {
+        return input.clone().text()
+          .then(body => send(endpoint(input, init, body)))
+          .catch(() => send(null));
+      }
       return send(info);
     };
   }

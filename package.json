@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "build": "node server/src/buildExtensionZip.js",
-    "test": "node --test server/tests/server.test.js",
+    "test": "node --test server/tests/server.test.js server/tests/observer.test.js",
     "reset-admin": "node server/src/reset-admin.js"
   },
   "engines": {
